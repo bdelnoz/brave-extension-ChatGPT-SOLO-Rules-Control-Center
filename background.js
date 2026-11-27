@@ -7,10 +7,22 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V3.0.0
-# Date              : 2026-10-11 15:58:00 CEST
-# Description       : MV3 current-blob CI plus dynamic public SOLO rule discovery/preparation for desired-state synchronization.
-# Changelog         : V3.0.0 - Support public SOLO desired-state synchronization/unload workflow; preserve fresh GitHub reads.
+# Version           : V6.0.3
+# Date              : 2026-11-27
+# Description       : MV3 current-blob CI and GitHub public SOLO services; local-repository browsing remains in the content script via File System Access.
+# Changelog         : V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
+#                     V6.0.2 - New-chat composer isolation and 20-file attachment ceiling.
+#                     V6.0.1 - Restore visible rule checkboxes; no injection logic change.
+#                     V6.0.0 - Local Public/Private/Modes and independent Auto Inject / manual RELOAD.
+#                     V5.0.3 - Preserve toolbar click/recovery and one-shot Reload X marker with consistent v5.0.3 metadata.
+#                     V5.0.2 - Generic UI recovery script order and per-tab one-shot Reload X restoration.
+#                     V5.0.1 - Preserve page reload hiding; toolbar recovery opens Mini without moving saved geometry.
+#                     V5.0.0 - Added fresh GitHub rule download as actual attachments; all existing GitHub/CI/local services preserved.
+#                     V4.0.3 - Read selected local SOLO files on Apply, provide exact file bytes for ChatGPT attachments; preserve discovery.
+#                     V4.0.2 - Allow root-only folder drop or explicit public-file snapshots without mass import.
+#                     V4.0.1 - Extension-owned folder picker and IndexedDB bridge; keep GitHub/CI services.
+#                     V4.0.0 - Preserve GitHub services while content UI adds persistent local-repository public-rule discovery.
+#                     V3.0.0 - Support public SOLO desired-state synchronization/unload workflow; preserve fresh GitHub reads.
 #                     V2.0.2 - Preserve authoritative version parsing; UI-only public-rule selection/compactness release.
 #                     V2.0.1 - Fix public SOLO version detection by reading authoritative metadata fields only.
 #                     V2.0.0 - Discover and refresh _RULES_SOLOLAST_* dynamically from an immutable GitHub main snapshot.
@@ -27,7 +39,7 @@
 */
 'use strict';
 
-const VERSION = '3.0.0';
+const VERSION = '6.0.3';
 const CI_RAW_URL = 'https://raw.githubusercontent.com/bdelnoz/regles_contextualisation/main/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
 const CI_API_URL = 'https://api.github.com/repos/bdelnoz/regles_contextualisation/contents/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
 const MAX_CI_BYTES = 30000;
@@ -226,6 +238,33 @@ async function preparePublicRules(sender, names) {
   return {ok:true, rules, commitSha, fetchedAt:new Date().toISOString()};
 }
 
+// The existing SOLO_PREPARE_PUBLIC_RULES keeps returning metadata only.
+// This additional user-triggered API returns actual immutable-source bytes
+// so ChatGPT receives real .md attachments without needing GitHub DNS itself.
+async function downloadPublicRules(sender,names) {
+  validateChatGPTSender(sender);
+  if (!Array.isArray(names) || names.length<1 || names.length>MAX_RULE_SELECTION)
+    throw new Error(`Select between 1 and ${MAX_RULE_SELECTION} public SOLO rules.`);
+  const unique=[...new Set(names)];
+  if (unique.length!==names.length || unique.some(name=>!validatePublicRuleName(name)))
+    throw new Error('Invalid or duplicate GitHub SOLO rule selection.');
+  const commitSha=await getMainCommitSha(sender);
+  const rules=[];
+  let combinedBytes=0;
+  for (const name of unique) {
+    const payload=await githubJSON(`${RULES_ROOT_API}/${encodeURIComponent(name)}?ref=${encodeURIComponent(commitSha)}`,
+      `Download selected SOLO rule ${name}`);
+    const decoded=decodeGithubFile(payload,MAX_RULE_BYTES,`Download public SOLO rule ${name}`);
+    combinedBytes+=decoded.bytes;
+    if (combinedBytes>4*1024*1024) throw new Error('Selected GitHub rule attachments exceed the 4 MiB batch limit.');
+    rules.push({name,version:detectRuleVersion(name,decoded.content),sha:payload.sha,
+      size:decoded.bytes,content:decoded.content,commitSha,
+      blobUrl:`https://github.com/${REPO_OWNER}/${REPO_NAME}/blob/${commitSha}/${encodeURIComponent(name)}`});
+  }
+  debug(`Downloaded ${rules.length} immutable GitHub public rule attachment(s) at ${commitSha.slice(0,12)} (${combinedBytes} bytes).`);
+  return {ok:true,rules,commitSha,fetchedAt:new Date().toISOString(),source:'github-immutable-commit'};
+}
+
 async function sendToTab(tabId, message) {
   const response = await chrome.tabs.sendMessage(tabId, message);
   if (!response?.ok) throw new Error(response?.error || 'Content script did not acknowledge the action.');
@@ -258,9 +297,12 @@ async function injectIntoTab(tabId) {
     delete window.__NOXOZ_SOLO_POC_V107__;
     delete window.__NOXOZ_SOLO_POC_V200__;
     delete window.__NOXOZ_SOLO_POC_V300__;
+    delete window.__NOXOZ_SOLO_POC_V400__;
+    delete window.__NOXOZ_SOLO_POC_V401__;
+    delete window.__NOXOZ_SOLO_V600__;
   }});
-  await chrome.scripting.insertCSS({target: {tabId}, files: ['solo-style.css']});
-  await chrome.scripting.executeScript({target: {tabId}, files: ['content-solo.js']});
+  await chrome.scripting.insertCSS({target: {tabId}, files: ['ui/generic-ui.css','solo-style.css']});
+  await chrome.scripting.executeScript({target: {tabId}, files: ['ui/generic-ui-config.js','ui/generic-ui.js','content-solo.js']});
   debug(`Injected fresh content script into ChatGPT tab ${tabId}`);
 }
 
@@ -499,8 +541,167 @@ async function applyAuthenticatedCI(sender, expectedText) {
   } finally {applyingCI = false;}
 }
 
+// Local repository folder handles are stored in the extension origin only.
+const LOCAL_DB = 'noxoz_solo_local_repo_v400';
+const LOCAL_STORE = 'handles';
+const LOCAL_HANDLE_KEY = 'selected_repo_root';
+const LOCAL_PREFIX = '_RULES_SOLOLAST_';
+const MAX_LOCAL_FILE_BYTES = 800000;
+function localDB() {
+  return new Promise((resolve,reject) => {
+    const req = indexedDB.open(LOCAL_DB,1);
+    req.onupgradeneeded = () => {
+      if (!req.result.objectStoreNames.contains(LOCAL_STORE)) req.result.createObjectStore(LOCAL_STORE);
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error || new Error('Local folder storage unavailable.'));
+  });
+}
+async function localGetHandle() {
+  const db = await localDB();
+  try {
+    return await new Promise((resolve,reject)=>{
+      const tx = db.transaction(LOCAL_STORE,'readonly');
+      const req = tx.objectStore(LOCAL_STORE).get(LOCAL_HANDLE_KEY);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => reject(req.error || new Error('Could not restore local folder.'));
+    });
+  } finally {db.close();}
+}
+async function localPermission(handle) {
+  if (!handle) return 'none';
+  try { return await handle.queryPermission({mode:'read'}); }
+  catch { return 'unknown'; }
+}
+async function localStatus(sender) {
+  validateChatGPTSender(sender);
+  const handle = await localGetHandle();
+  if (handle?.kind === 'directory')
+    return {ok:true,name:handle.name,permission:await localPermission(handle)};
+  const fallback = (await chrome.storage.local.get('noxoz_solo_local_fallback_v401')).noxoz_solo_local_fallback_v401;
+  return {ok:true,name:fallback?.name || null,permission:fallback ? 'snapshot' : 'none'};
+}
+function localVersion(name,content) {
+  const head = content.slice(0,16000);
+  const patterns = [
+    /^\s*(?:\*\*)?\s*Version\s*(?:\*\*)?\s*[:=]\s*(?:\*\*)?\s*(SOLO\d+|CTX\d+|OP\d+|SCRIPT\d+|V\d+|\d+)\b/im,
+    /^\s*(?:\*\*)?\s*Nom canonique\s*(?:\*\*)?\s*[:=]\s*(?:\*\*)?\s*(SOLO\d+|CTX\d+|OP\d+|SCRIPT\d+|V\d+|\d+)\b/im,
+    /^\s*(?:\*\*)?\s*Version actuelle\s*(?:\*\*)?\s*[:=]\s*(?:\*\*)?\s*(SOLO\d+|CTX\d+|OP\d+|SCRIPT\d+|V\d+|\d+)\b/im,
+  ];
+  for(const pattern of patterns) {
+    const match = head.match(pattern);
+    if (!match) continue;
+    const tok=match[1].toUpperCase();
+    if (tok.startsWith('V')) return name.includes('CONTEXTUALISATION') ? `CTX${tok.slice(1)}` : `V${tok.slice(1)}`;
+    if (/^\d+$/.test(tok)) return `${name.includes('CONTEXTUALISATION') ? 'CTX' : 'SOLO'}${tok}`;
+    return tok;
+  }
+  return null;
+}
+// V6: scoped local discovery. Only the selected category is scanned.
+const LOCAL_CATEGORIES = Object.freeze(['public','private','modes']);
+function validLocalName(category,name) {
+  if (typeof name !== 'string' || name.length>180 || /[\\/]/.test(name)) return false;
+  if (category==='public') return validatePublicRuleName(name); // preserve v5 public naming
+  if (category==='modes') return /^_MODE_SOLOLAST_[^/]+\.md$/i.test(name);
+  if (category==='private') return /^_RULES_PRIVATE_[^/]+\.md$/i.test(name);
+  return false;
+}
+function validateLocalCategory(category) {
+  if (!LOCAL_CATEGORIES.includes(category)) throw new Error('Invalid local category.');
+}
+async function localCategoryDirectory(handle,category) {
+  if(category!=='private') return handle;
+  try { return await handle.getDirectoryHandle('.private',{create:false}); }
+  catch(e) { if(e.name==='NotFoundError') return null; throw e; }
+}
+function localCategoryVersion(category,name,content) {
+  return localVersion(name,content) || (category==='private' ? name.match(/_RULES_PRIVATE_(SOLO\d+)_/)?.[1] : null) || null;
+}
+async function localRules(sender,category='public') {
+  validateChatGPTSender(sender); validateLocalCategory(category);
+  const handle = await localGetHandle();
+  if (!handle || handle.kind !== 'directory' || await localPermission(handle)!=='granted') {
+    const saved = (await chrome.storage.local.get('noxoz_solo_local_fallback_v401')).noxoz_solo_local_fallback_v401;
+    if (saved?.items && category!=='private') return {ok:true,name:saved.name,permission:'snapshot',items:saved.items.filter(item=>validLocalName(category,item.name)).map(({content,...metadata})=>metadata)};
+    return {ok:false,needsPermission:true,error:category==='private'?'Private rules require live read access to the selected repository.':'Select or restore live local repository read access first.'};
+  }
+  const dir=await localCategoryDirectory(handle,category),items=[];
+  if(dir) for await(const [name,entry] of dir.entries()) {
+    if(entry.kind!=='file' || !validLocalName(category,name)) continue;
+    const file=await entry.getFile();
+    if(!file.size || file.size>MAX_LOCAL_FILE_BYTES) continue;
+    items.push({name,version:localCategoryVersion(category,name,await file.text()),size:file.size,modified:file.lastModified||0,source:'local',category});
+  }
+  items.sort((a,b)=>a.name.localeCompare(b.name));
+  return {ok:true,name:handle.name,permission:'granted',items};
+}
+// Auto Inject requires a live handle, never a cached snapshot. Private contents
+// are read only for explicitly selected files and are never saved in storage.
+async function prepareLocalRules(sender,names,category='public',liveOnly=false) {
+  validateChatGPTSender(sender); validateLocalCategory(category);
+  if (!Array.isArray(names) || !names.length || names.length>MAX_RULE_SELECTION ||
+      new Set(names).size!==names.length || names.some(name=>!validLocalName(category,name)))
+    throw new Error('Invalid local SOLO selection.');
+  const handle=await localGetHandle();
+  const native=handle?.kind==='directory' && await localPermission(handle)==='granted';
+  const rules=[];
+  if(native) {
+    const dir=await localCategoryDirectory(handle,category);
+    if(!dir) throw new Error('Local category folder is missing.');
+    for(const name of names) {
+      const file=await (await dir.getFileHandle(name,{create:false})).getFile();
+      if(!file.size || file.size>MAX_LOCAL_FILE_BYTES) throw new Error(`Invalid local file size: ${name}`);
+      const content=await file.text();
+      if(!content.trim()) throw new Error(`Empty local file: ${name}`);
+      rules.push({name,version:localCategoryVersion(category,name,content),size:file.size,modified:file.lastModified||0,source:'local',category,content});
+    }
+    return {ok:true,rules,source:'local-live'};
+  }
+  if(liveOnly || category==='private') throw new Error('Live repository read access is required. Open the folder selector to restore permission.');
+  const saved=(await chrome.storage.local.get('noxoz_solo_local_fallback_v401')).noxoz_solo_local_fallback_v401;
+  if(!saved?.items) throw new Error('Local repo access not granted. Select the folder again.');
+  for(const name of names) {
+    const rule=saved.items.find(item=>item.name===name && item.source==='local-snapshot');
+    if(!rule || typeof rule.content!=='string' || !rule.content.trim()) throw new Error(`Local snapshot missing ${name}. Reselect the repository.`);
+    const size=new TextEncoder().encode(rule.content).length;
+    if(size>MAX_LOCAL_FILE_BYTES) throw new Error(`Local file is too large: ${name}`);
+    rules.push({name,version:localCategoryVersion(category,name,rule.content),size,modified:rule.modified||0,source:'local-snapshot',category,content:rule.content});
+  }
+  return {ok:true,rules,source:'local-snapshot'};
+}
+
+async function openLocalPicker(sender) {
+  validateChatGPTSender(sender);
+  if (!Number.isInteger(sender.tab?.id) || sender.frameId !== 0)
+    throw new Error('Folder selection is available only from the main ChatGPT tab.');
+  const url=chrome.runtime.getURL(`local-repo-picker.html?tab=${sender.tab.id}`);
+  const tab=await chrome.tabs.create({url,active:true});
+  return {ok:true,pickerTabId:tab.id};
+}
+
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   if (!message || typeof message !== 'object') return false;
+  if (message.type === 'SOLO_OPEN_LOCAL_REPO_PICKER') {
+    openLocalPicker(sender).then(sendResponse)
+      .catch(e=>sendResponse({ok:false,error:e.message}));
+    return true;
+  }
+  if (message.type === 'SOLO_LOCAL_REPO_STATUS') {
+    localStatus(sender).then(sendResponse)
+      .catch(e=>sendResponse({ok:false,error:e.message}));
+    return true;
+  }
+  if (message.type === 'SOLO_LOCAL_REPO_LIST') {
+    localRules(sender,message.category).then(sendResponse)
+      .catch(e=>sendResponse({ok:false,error:e.message}));
+    return true;
+  }
+  if (message.type === 'SOLO_PREPARE_LOCAL_RULES') {
+    prepareLocalRules(sender,message.names,message.category,message.liveOnly===true).then(sendResponse)
+      .catch(e=>sendResponse({ok:false,error:e.message}));
+    return true;
+  }
   if (message.type === 'SOLO_GET_CI') {
     getFreshCI(sender).then(sendResponse)
       .catch(error => {debug('CI fetch failed:', error.message);sendResponse({ok:false,error:String(error.message || error)});});
@@ -521,17 +722,39 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .catch(error => {debug('Public SOLO preparation failed:', error.message);sendResponse({ok:false,error:String(error.message || error)});});
     return true;
   }
+  if (message.type === 'SOLO_DOWNLOAD_PUBLIC_RULES') {
+    downloadPublicRules(sender,message.names).then(sendResponse)
+      .catch(error => {debug('Public SOLO download failed:',error.message);sendResponse({ok:false,error:String(error.message||error)});});
+    return true;
+  }
+  if (message.type === 'SOLO_CONSUME_RELOAD_RESTORE') {
+    if (!Number.isInteger(sender.tab?.id)) {sendResponse({ok:false});return true;}
+    (async()=>{
+      const key=`noxoz.solo.reloadRestore:${sender.tab.id}`;
+      const item=(await chrome.storage.local.get(key))[key];
+      await chrome.storage.local.remove(key);
+      return item && Date.now()-item.time < 120000 ? {ok:true,mode:item.mode} : {ok:false};
+    })().then(sendResponse).catch(error=>sendResponse({ok:false,error:error.message}));
+    return true;
+  }
   if (message.type === 'SOLO_DEV_RELOAD') {
     if (!isChatGPT(sender.url || sender.tab?.url || sender.origin || '')) {
       sendResponse({ok:false,error:'Reload is available only from a ChatGPT tab.'});
       return false;
     }
-    // Same acknowledged-then-reload lifecycle as ChatGPT Export. The content
-    // script already wrote a pending marker before requesting this action.
-    sendResponse({ok:true, version:VERSION});
-    debug('Developer Reload Ext acknowledged; restarting extension runtime.');
-    setTimeout(() => chrome.runtime.reload(), 150);
-    return false;
+    // Persist the triggering tab's display level before acknowledging Reload X.
+    // The new runtime refreshes ChatGPT tabs; only this tab consumes the marker.
+    (async()=>{
+      const tabId=sender.tab?.id;
+      if(!Number.isInteger(tabId)) throw new Error('Reload X needs a valid ChatGPT tab.');
+      const allowed=['button','mini','maxiUser','maxiDev'];
+      const mode=allowed.includes(message.restoreMode)?message.restoreMode:'maxiDev';
+      await chrome.storage.local.set({[`noxoz.solo.reloadRestore:${tabId}`]:{time:Date.now(),mode}});
+      sendResponse({ok:true,version:VERSION});
+      debug(`Reload X restoring ${mode} for tab ${tabId} after runtime restart.`);
+      setTimeout(()=>chrome.runtime.reload(),150);
+    })().catch(error=>sendResponse({ok:false,error:error.message}));
+    return true;
   }
   if (message.type === 'SOLO_SAVE_DEBUG_LOG') {
     if (!isChatGPT(sender.url || sender.tab?.url || sender.origin || '')) {

@@ -1,16 +1,29 @@
 <!--
 ################################################################################
 # DOCUMENT INFORMATION
+
 ################################################################################
 # Document Name     : CHANGELOG.md
 # Document Path     : /CHANGELOG.md
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V3.0.0
-# Date              : 2026-10-11 15:58:00 CEST
+# Version           : V6.0.3
+# Date              : 2026-11-27
 # Short Description : Release history — newest first
-# Change History    : V3.0.0 (2026-10-11) - Add desired-state public SOLO synchronization/unload and compact Maxi labels/layout.
+# Change History    : V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
+#                     V6.0.2 - New-chat composer isolation and 20-file attachment ceiling.
+#                     V6.0.1 - Restore visible rule checkboxes; no injection logic change.
+#                     V6.0.0 (2026-11-27) - Local Private/Modes and per-category Auto Inject / manual RELOAD.
+#                     V5.0.3 (2026-11-09) - Export-style adjacent chevrons; no separate mode labels; Mini/Maxi edge/corner resizing, hidden-on-refresh and Reload X geometry recovery.
+#                     V5.0.2 (2026-11-09) - Generic four-level UI, one-shot Reload X restore, independent drag/resize, preserved ui specifications.
+#                     V5.0.1 (2026-10-31) - Preserve drafts/attachments on Apply; hidden startup with Mini toolbar reveal and stored geometry.
+#                     V5.0.0 (2026-10-14) - Maxi tabs Public/Private/Custom Instructions; Local/Remote source toggle; GitHub rule attachment Download and Apply.
+#                     V4.0.3 (2026-10-14) - Local rule selection, file attachments, Apply and deactivation.
+#                     V4.0.2 (2026-10-14) - Add folder drop and individual rule file selection; no recursive import.
+#                      V4.0.1 (2026-10-14) - Fix local picker by using extension-owned page and persistent IndexedDB bridge.
+#                     V4.0.0 (2026-10-14) - Add persistent local repository selection and local public SOLO discovery.
+#                     V3.0.0 (2026-10-11) - Add desired-state public SOLO synchronization/unload and compact Maxi labels/layout.
 #                     V2.0.2 (2026-10-11) - Add visible selected-rule blue state and compact one-line rule metadata.
 #                     V2.0.1 (2026-10-11) - Fix public SOLO active-version detection from authoritative metadata.
 #                     V2.0.0 (2026-10-11) - Dynamic public SOLO rule discovery and current-chat Apply.
@@ -19,6 +32,162 @@
 -->
 
 # CHANGELOG
+
+## v6.0.3 — 2026-11-27 — Reused SPA composer support
+
+- Replace the mandatory composer-remount prerequisite with explicit navigation, committed blank route, cleared previous message DOM (for reused editors), and stable empty composer verification. Preserve cancellation and one-attempt behavior.
+- Preserve the original transition snapshot on repeated clicks; cancel pending automation on user editing or navigation away. Report concrete waiting conditions in Developer DEBUG.
+- Preserve the attachment ceiling, manual Apply, local-only Auto Inject, Generic UI and Remote GitHub.
+- Exclude `.docs/` from distribution archives, retaining root documentation and the Generic UI specification.
+
+## v6.0.2 — 2026-11-27 — Auto Inject chat isolation
+
+- Require explicit new-chat navigation and a stable replacement composer for SPA transitions. Cancel on navigation, history traversal, composer replacement or draft changes.
+- Scope automatic file upload and send controls to the verified composer. No automatic retry after ambiguous failure.
+- Limit Auto Inject selections across all categories and attachment-based Apply to 20 files per message, including existing detected attachments.
+- Existing over-limit configurations are blocked until reduced; no silent truncation.
+
+## v6.0.1 — 2026-11-27 — Visible rule checkboxes
+
+- Give shared rule checkboxes explicit dimensions, border, checked mark and keyboard focus styling, independent of host page form styles.
+- Applies to Auto Inject and manual rule selection in all categories. No changes to injection logic, storage keys, Remote GitHub or Generic UI.
+
+## v6.0.0 — 2026-11-27 — Local families and Auto Inject
+
+- Documentation revision: restore all 55 approved numbered requirements, clarify the current/historical precedence and record acceptance scenarios and implementation constraints. Runtime version and code unchanged.
+
+- Added local Private and Modes tabs and category-scoped dynamic discovery, metadata, selection and explicit manual RELOAD.
+- Added independent persistent Auto Inject selections within Public, Private and Modes; compact Mini indicator; one combined message in new blank chats only.
+- Manual Apply remains independent and permits reloading selected files after Auto Inject; category deactivation preserves the other categories.
+- Live directory access required for automatic injection, private reads and repeated RELOAD. Public/mode initial snapshot fallback retained; no private content stored or shipped.
+- Preserved Generic UI, branding, repository history, `.gitignore`, Remote GitHub source handling and Custom Instructions; scoped Remote Apply to Public and guarded concurrent composer actions.
+
+## v5.0.3 — Display navigation and Mini/Maxi resize correction
+
+- Paired `<` and `>` controls replace redundant display-level labels; transitions remain BUTTON → MINI → MAXI USER → MAXI DEV, no wrap-around.
+- Enlarged and visible Mini/Maxi edge and corner resize targets, including a discoverable lower-right grip, with a 24 x 24 px technical minimum.
+- Dragging and resizing preserve independent per-mode geometry; hidden-on-refresh and one-shot Reload X restoration remain unchanged.
+- No Account CI, SOLO GitHub, local rule listing, rule Apply, logging, About or Donate logic removed.
+
+## v5.0.2 — Generic UI shell integration (historical)
+
+- Integrated reusable `ui/generic-ui-config.js`, `ui/generic-ui.js`, and `ui/generic-ui.css` from the supplied Generic UI bundle, adapted to the SOLO root element and a separate SOLO storage namespace.
+- Preserved the supplied source specification at `ui/GENERIC_UI_SPECIFICATIONS.md` (unaltered reference).
+- Exactly four display levels with one-step `<` / `>` navigation: **BUTTON → MINI → MAXI USER → MAXI DEV**; no wrap-around or round-dot mode switch.
+- Startup and ordinary page refresh remain **hidden**. Toolbar opening always shows **MINI**. Each mode defaults to bottom-left (8 px) on first use.
+- Position is stored separately for BUTTON, MINI, MAXI USER and MAXI DEV. MINI, MAXI USER and MAXI DEV can resize down to a 24 × 24 px technical floor; saved positions and dimensions are independent per mode.
+- **Reload X** preserves the active mode and its geometry using a one-shot per-tab restore marker; ordinary Refresh never triggers this restore.
+- The existing ChatGPT business actions, GitHub/Local rule discovery and Apply, Custom Instructions, About, Donate, logging and local picker remain unchanged.
+
+## v5.0.1 — 2026-10-31 — Non-destructive Apply and persistent Mini geometry
+
+### Fixed
+
+- Local **Apply Selected** and Remote **Download and Apply** append instructions to the existing ChatGPT draft, preserving its full text and previously attached files.
+- An active voice dictation blocks only that immediate send, with no content deletion or automatic recording interruption; already-transcribed text remains part of the draft.
+- Prevent repeated SOLO prompt insertion after an incomplete prior send.
+- Confirm ChatGPT sent the assembled message before changing tracked SOLO active-rule state.
+- Page refresh, extension reload, browser restart and reinjection start with the SOLO panel hidden. Clicking the Brave toolbar icon opens Mini.
+- Mini position is saved when dragged and restored across reloads. The first-use fallback aligns to the screenshot beside AI Voice Control if detectable, otherwise uses proportional viewport coordinates.
+- Maxi User/Developer are freely movable and can resize down to 155x180 px without snap-back to the right side. Previous positions and dimensions are retained.
+- Added the unmodified user-provided `.gitignore`, preserving `.exports/` and all existing exclusions.
+
+### Preserved
+
+- Account CI v1.0.7 overwrite/verification, Local/Remote live SOLO discovery, current-chat Apply and unload, all tabs, developer logs, GitHub read-only, Donate, and toolbar click-to-hide.
+
+
+## v5.0.0 — 2026-10-14 — Maxi tabs and remote GitHub file Download and Apply
+
+### Added
+
+- Maxi User and Maxi Developer now show three browser-like top-level tabs: **Public**, **Private**, and **Custom Instructions**. Only the selected panel is rendered.
+- Public tab has an explicit **Local / Remote** source selector with a dark blue active state.
+- **Local** preserves Select Local Repository Folder, List Public SOLO Rules from Local Repo, multi-select, Select All, Clear and attachment-based Apply.
+- **Remote** preserves live GitHub listing, multi-select, Select All, Clear and the original immutable-URL **Apply Selected** action.
+- New separate **Download and Apply (n)** in Remote fetches the latest `main` commit SHA, downloads the newly selected `_RULES_SOLOLAST_` files from that immutable commit via GitHub Contents API, attaches real `.md` files to the current ChatGPT composer, and submits the current-chat rule-state synchronization request. The model is explicitly told to read attached files and not to fetch GitHub itself.
+- Downloaded file version, SHA, byte length and leading contents are available as expandable rule previews.
+- Public Local/Remote and top-level tab selection are persisted with the existing UI layout.
+- Private tab is a reserved placeholder. It does not read, enumerate, upload or reveal `.private/` files.
+
+### Preserved
+
+- V4.0.3 validated local file attachment Apply path, source-switch deactivation and per-chat active rule memory.
+- V1.0.7 stable Custom Instructions account update/overwrite/verification, reload, Copy CI, Developer logs, Mini, Donate, GitHub SOLO, toolbar show/hide, layout/resizing and original GitHub immutable-link Apply.
+- GitHub READ ONLY STRICT: public GitHub API GET only, never mutation.
+- No `WHY.md`, no `TEST_REPORT.md`.
+
+
+## v4.0.3 — 2026-10-14 — Local public SOLO selection and Apply parity
+
+### Fixed
+
+- Local SOLO rows are selectable by clicking the row or checkbox, with the same blue selected state as public GitHub rows.
+- Added **Select All**, **Clear**, and **Apply Selected (n)** beneath the local public rules list, matching the GitHub section.
+- Local Apply reads the complete selected public `.md` files from the selected repository at the moment of Apply (or from explicit locally captured file snapshots).
+- Selected local files are attached to the current ChatGPT composer and an explicit rule-state synchronization request is sent only once attachments are confirmed. Local file loading does not require DNS or GitHub.
+- A local Apply tracks the chosen rule set by chat, keeping already-active local rules and functionally deactivating deselected rules and previously GitHub-active sources.
+- GitHub Apply can replace an active local selection without changing the validated GitHub read path.
+- Fail-closed behavior if the ChatGPT upload control or attachment confirmation is unavailable: no false success.
+
+### Preserved
+
+- V4.0.2 local repository picker (native handle, drag/drop, file fallback), root-only `_RULES_SOLOLAST_` discovery, and all previously validated CI, GitHub, layout, Mini/Maxi, toolbar, Donate and Developer logging functions.
+- No reading of `.private/`, no GitHub mutation and no network request for local rule loading.
+
+
+## v4.0.2 — 2026-10-14 — Local picker avoids full-directory import
+
+### Fixed
+
+- Removed the `webkitdirectory` fallback that asked Brave to import every file recursively from a large repository.
+- Added drag-and-drop of the local repository folder from the file manager onto the extension-owned picker. Only the folder root is enumerated. Subdirectories such as `.git` and `.private` are not traversed, and only files starting with `_RULES_SOLOLAST_` are read.
+- Added a regular multi-file `.md` picker as an alternative, allowing users to select only the public rule files instead of importing a directory tree.
+- Snapshot selections are stored locally without retaining an obsolete directory handle. A new drop or file selection refreshes the snapshot, while native directory handles still provide live listing when Brave's File System Access API is enabled.
+- No network upload and no GitHub mutation are performed by local discovery.
+
+### Preserved
+
+- All V4.0.1 account Custom Instructions, GitHub live listing/apply/unload, developer logs, visual modes, donor link, icons, toolbar and documentation history.
+
+## v4.0.1 — 2026-10-14 — Extension-origin local folder picker fix
+
+### Fixed
+
+- The local folder picker no longer runs inside the ChatGPT content-script origin, where `window.showDirectoryPicker` can be unavailable.
+- A dedicated extension-owned picker tab receives the user's direct click, stores the directory handle under the extension origin in IndexedDB and sends selected repository metadata back to the originating ChatGPT tab.
+- The service worker reads the same extension-origin handle for live, read-only local file enumeration. Permissions are checked and user-driven renewal is supported.
+- An input-directory snapshot fallback is provided for Chromium environments where the native folder picker is unavailable in the extension origin.
+- Preserved the existing V4.0.0 storage DB identity so an already-authorized directory handle remains recoverable.
+
+### Preserved
+
+- All Account CI update, GitHub public SOLO discovery/apply/unload, Mini/Maxi, toolbar, developer logging, support, version display, icons, and layout functions.
+- Local public discovery only; private discovery and local Apply remain excluded.
+
+## v4.0.0 — 2026-10-14 — Local repository public SOLO discovery
+
+### Added
+
+- **Select Local Repository Folder** in Maxi mode. The selected local repository root is obtained through Chromium File System Access after an explicit user click.
+- Persistent local directory handle storage in IndexedDB. The full native path is not exposed by Chromium; the extension retains the directory handle and root folder name instead.
+- **List Public SOLO Rules from Local Repo** scans the selected root directly for files beginning exactly with `_RULES_SOLOLAST_`.
+- Local version detection uses the same authoritative metadata strategy as the GitHub list: `Version`, `Nom canonique`, or `Version actuelle`.
+- Local rows show rule name, version, size and `LOCAL` in the existing compact layout.
+- Local discovery performs no DNS lookup and no GitHub network request.
+
+### Scope boundary
+
+- V4.0.0 does **not** yet apply local rule file contents to the chat.
+- V4.0.0 does **not** yet list or apply `.private/` rules.
+- Existing GitHub listing/apply and Account Custom Instructions behavior remain unchanged.
+
+### Preserved
+
+- V3.0.0 desired-state GitHub public-rule load/keep/deactivate behavior.
+- Account Custom Instructions update/overwrite verification.
+- Mini / Maxi User / Maxi Developer, toolbar toggle, Reload Ext, Donate, GitHub SOLO and Developer-only logs.
+- GitHub READ ONLY STRICT.
 
 ## v3.0.0 — 2026-10-11 — Desired-state public SOLO synchronization and functional unload
 

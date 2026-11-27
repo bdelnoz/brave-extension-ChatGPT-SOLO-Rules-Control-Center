@@ -2,9 +2,9 @@
   "manifest_version": 3,
   "name": "NoXoZ SOLO Control Center",
   "short_name": "SOLO Control",
-  "description": "NoXoZ SOLO Control Center v3.0.0: account Custom Instructions plus live public SOLO discovery and desired-state synchronization/unload in the current chat.",
-  "version": "3.0.0",
-  "version_name": "v3.0.0",
+  "description": "NoXoZ SOLO Control Center v6.0.3: local public, private and mode rules; per-category Auto Inject and manual RELOAD.",
+  "version": "6.0.3",
+  "version_name": "v6.0.3",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
@@ -20,7 +20,7 @@
     "https://chat.openai.com/*"
   ],
   "action": {
-    "default_title": "SOLO Control Center v3.0.0"
+    "default_title": "SOLO Control Center v6.0.3"
   },
   "background": {
     "service_worker": "background.js"
@@ -32,9 +32,12 @@
         "https://chat.openai.com/*"
       ],
       "js": [
+        "ui/generic-ui-config.js",
+        "ui/generic-ui.js",
         "content-solo.js"
       ],
       "css": [
+        "ui/generic-ui.css",
         "solo-style.css"
       ],
       "run_at": "document_idle"

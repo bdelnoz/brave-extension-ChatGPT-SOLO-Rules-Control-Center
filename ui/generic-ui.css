@@ -1,0 +1,15 @@
+/* NoXoZ Generic UI shell - shared navigation/placement styling. */
+#noxoz-solo-rc-root .noxoz-ui-nav{display:flex;align-items:center;gap:4px;margin-left:auto}
+#noxoz-solo-rc-root .noxoz-ui-arrow{appearance:none;border:0!important;background:transparent!important;color:#dbeafe!important;min-width:16px!important;width:16px!important;height:18px!important;padding:0!important;border-radius:0!important;font-size:15px!important;font-weight:1000!important;line-height:16px!important;cursor:pointer}
+#noxoz-solo-rc-root .noxoz-ui-arrow:hover{color:#fff!important;background:rgba(96,165,250,.16)!important}
+#noxoz-solo-rc-root .noxoz-ui-arrow:disabled{opacity:.22;cursor:default;background:transparent!important}
+#noxoz-solo-rc-root.solo-mode-button{padding:3px!important;width:auto!important;min-width:30px!important}
+#noxoz-solo-rc-root .solo-button-shell{display:flex!important;align-items:center!important;gap:3px!important}
+#noxoz-solo-rc-root .solo-button-exp{width:34px!important;height:26px!important;border-radius:5px!important;font-size:9px!important}
+#noxoz-solo-rc-root.solo-mode-button .noxoz-ui-arrow{width:14px!important;min-width:14px!important;height:24px!important}
+
+/* v5.0.3: exact Export-style paired chevrons directly under the title. */
+#noxoz-solo-rc-root .noxoz-ui-nav{display:inline-flex!important;align-items:center!important;gap:5px!important;flex:0 0 auto!important;margin-left:auto!important;white-space:nowrap!important;}
+#noxoz-solo-rc-root .noxoz-ui-nav .noxoz-ui-arrow{display:inline-flex!important;flex:0 0 19px!important;align-items:center!important;justify-content:center!important;min-width:19px!important;width:19px!important;height:20px!important;padding:0!important;opacity:1!important;color:#dbeafe!important;font:bold 18px/20px Arial,sans-serif!important;}
+#noxoz-solo-rc-root .noxoz-ui-nav .noxoz-ui-arrow:disabled{opacity:.32!important;color:#a4b7d6!important;}
+#noxoz-solo-rc-root.solo-mini .noxoz-ui-nav{margin-right:1px!important;}
