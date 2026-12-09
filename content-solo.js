@@ -7,13 +7,44 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V6.0.3
-# Date              : 2026-11-27
+# Version           : V7.6.1
+# Date              : 2026-12-09 03:20:18 +0100
 # Description       : 3-mode floating UI; account CI, GitHub public SOLO state sync, plus persistent local-repository public SOLO discovery.
-# Changelog         : V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
+# Changelog         : V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
+#                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
+#                     V7.5.0 - Canonical family versions, GitHub SOLOLAST paths, compact live Local/Remote comparison and dedicated DOC trigger.
+#                     V7.4.2 - Display mode labels without the family prefix; preserve alias identity and version metadata.
+#                     V7.4.1 - Add dedicated local RA Read Aloud injection with mode-scoped replacement and independent status/position.
+#                     V7.4.0 - Restore standalone Modes, migrate local public/CI aliases to SOLOLAST, preserve grouped injection and Generic UI.
+#                     V7.3.13 - Uniform floating trigger status borders for S, CTX, SCR and OPE; preserve independent feedback, injection behavior and Generic UI.
+#                     V7.3.12 - Finish OPE immediately on an observed post-Send submission transition, release the lock and show a green success border.
+#                     V7.3.11 - Replace OPE attachment-name readiness gate with five-second Send retries and stop on submission UI evidence; preserve other triggers.
+#                     V7.3.10 - Fix OPE upload wait across draft DOM whitespace/reflow; require stable enabled Send and preserve all other triggers.
+#                     V7.3.9 - Attach latest local versioned ZIP to the OPE message before its single Send; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.8 - Add dedicated floating OPE Operator injection with independent position; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.7 - Replace only the grouped S preamble with the approved family-scoped, overlay-aware instruction; preserve CTX/SCR and runtime behavior.
+#                     V7.3.6 - Add independent floating CTX and SCR injection buttons with family-specific reset and scoped submitted-state tracking; preserve S and Generic UI.
+#                     V7.3.5 - Fix SPA chat targeting and bounded pre-paste composer/focus recovery; preserve single native paste and Send.
+#                     V7.3.4 - Integrate immutable Generic UI v7.0.3 with host adapter, VIS, remembered modes and Developer splitter.
+#                     V7.3.3 - Disable post-Send acknowledgement; finish immediately after one Send click.
+#                     V7.3.2 - Multi-signal Send acknowledgement; preserve native grouped paste and single Send.
+#                     V7.3.1 - Unified Button Injection; retire Manual Injection and standalone Modes.
+#                     V7.3.0 - One grouped native plain-text paste and Send; remove redundant paste editing command.
+#                     V7.2.9 - Unified plain-text Apply engine; non-blocking paste; new-turn delivery confirmation.
+#                     V7.2.8 - Global Developer DEBUG ON/OFF filter, default OFF, timestamps and standard logs preserved.
+#                     V7.2.7 - Post-paste editor serialization checks, scoped Send readiness and phase diagnostics.
+#                     V7.2.6 - Native browser plain-text paste; exact reset prefix once; no model-facing correlation ID.
+#                     V7.2.5 - Sequential plain-text Button Injection; one complete rule file per message, no attachment or mandatory report.
+#                     V7.2.4 - Add persistent, opt-in Advanced Logging selector in Maxi Developer; preserve grouped injection and report analysis.
+#                     V7.2.3 - Grouped selective RESET + LOAD, correlated delivery, compact final table and advanced diagnostics.
+#                     V7.2.0 - Sequential LOAD/RELOAD, response correlation and diagnostics (historical).
+#                     V7.0.0 - Selective SOLO context reset and selected-set replacement on floating Button Injection.
+#                     V6.0.5 - Enhanced Button Injection loading protocol.
+#                     V6.0.4 - Add independent draggable fluorescent-S current-chat Button Injection trigger.
+#                     V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
 #                     V6.0.2 - New-chat composer isolation and 20-file attachment ceiling.
 #                     V6.0.1 - Restore visible rule checkboxes; no injection logic change.
-#                     V6.0.0 - Local Public/Private/Modes and independent Auto Inject / manual RELOAD.
+#                     V6.0.0 - Local Public/Private/Modes and independent Button Injection / manual RELOAD.
 #                     V5.0.3 - Align compact arrow navigation with Export reference, expose reliable Mini edge/corner resizing and correct toolbar mode transitions.
 #                     V5.0.2 - Integrate supplied Generic UI shell, four display levels, per-mode geometry and Reload X state restoration.
 #                     V5.0.1 - Non-destructive composer Apply; hidden-on-refresh Mini toolbar open; persisted geometry and smaller Maxi resizing.
@@ -41,10 +72,10 @@
   if (window.__NOXOZ_SOLO_V600__) return;
   window.__NOXOZ_SOLO_V600__ = true;
 
-  const VERSION = '6.0.3';
+  const VERSION = '7.6.1';
   const REPO_URL = 'https://github.com/bdelnoz/regles_contextualisation';
   const DONATE_URL = 'https://donate.stripe.com/6oUdRbfsifpQ8DzbbWfQI00';
-  const RAW_URL = 'https://github.com/bdelnoz/regles_contextualisation/blob/main/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
+  const RAW_URL = 'https://github.com/bdelnoz/regles_contextualisation/blob/main/SOLOLAST/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
   const PUBLIC_RULE_PREFIX = '_RULES_SOLOLAST_';
   const STORAGE_KEY = 'noxoz_solo_control_center_v103_ui'; // Keep validated geometry across upgrades.
   const ACTIVE_RULES_KEY_PREFIX = 'noxoz_solo_active_public_rules_v300:';
@@ -55,12 +86,11 @@
   if (!generic || !genericConfig) throw new Error('NoXoZ Generic UI modules were not loaded.');
   const VIEWPORT_MARGIN = Number(genericConfig.safeMargin) || 8;
   const MODES = generic.ORDER;
-  const STORAGE_GEOMETRY_KEY = `${genericConfig.storageNamespace}.geometry.v1`;
   const DEFAULTS = {
-    displayMode: 'mini', view:'user', size:'mini', collapsed:false,
-    mainTab:'public', publicSource:'local',
+    displayMode: 'mini', view:'user', size:'mini', collapsed:false, alwaysVisible:false, developerSplit:null,
+    mainTab:'public', publicSource:'local', modesSource:'local', ciSource:'local',
     geometry: {
-      button: {x:null,y:null,w:50,h:26},
+      button: {x:null,y:null,w:80,h:34},
       mini: {x:null,y:null,w:126,h:null},
       maxiUser: {x:null,y:null,w:261,h:null},
       maxiDev: {x:null,y:null,w:261,h:null}
@@ -70,21 +100,49 @@
   let panelVisible = false;
   const events = []; // Ephemeral session only: reset on every tab load / runtime reinjection.
   const ci = {text: null, url: RAW_URL, fetchedAt: null, busy: false, sourceVersion: null, cacheAge: null};
-  const publicRules = {items: [], selected: new Set(), active: new Set(), activeContextKey: null, busy: false, applying: false, listedAt: null, commitSha: null};
+  const publicRules = {items: [], active: new Set(), activeContextKey: null, busy: false, listedAt: null, commitSha: null};
   const remotePreview = {items: [], busy: false};
-  const localRepo = {handle: null, name: null, permission: 'unknown', items: [], selected:new Set(), active:new Set(), activeContextKey:null, busy: false, applying:false, listedAt: null};
+  const comparison={busy:false,rows:[],generation:0}, modeComparison={busy:false,rows:[],generation:0};
+  const remoteModes={items:[],busy:false,listedAt:null,commitSha:null};
+  const modePreview={items:[],busy:false};
+  const localRepo = {handle: null, name: null, permission: 'unknown', items: [], active:new Set(), activeContextKey:null, busy: false, listedAt: null};
   const LOCAL_GROUPS = ['public','private','modes'];
-  const localGroups = {public:localRepo,private:{items:[],selected:new Set(),active:new Set(),busy:false},modes:{items:[],selected:new Set(),active:new Set(),busy:false}};
-  const MAX_MESSAGE_ATTACHMENTS=20;
+  const MODE_NAME = /^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)_MODE_[A-Z0-9_]+\.md$/;
+  const READ_ALOUD_MODE_NAME = /^_RULES_SOLOLAST_CONTEXTUALISATION_MODE_(?:\d+_)?READ_ALOUD\.md$/;
+  const DOCUMENT_MODE_NAME = /^_RULES_SOLOLAST_CONTEXTUALISATION_MODE_(?:\d+_)?(?:(?:(?:CREATION|PRODUCTION|GENERATION)_(?:DE_|DES_)?)?(?:DOCUMENTS?|DOCUMENTAIRE|DOCUMENTATION|BUREAUTIQUE)(?:_(?:CREATION|PRODUCTION|GENERATION|PDF|MARKDOWN|DOCX|WORD|MD|ET|AND|DE|DES|FORMATS?|BUREAUTIQUES?))*|DOCUMENT_CREATION_PDF_DOCX_MD|CREATION_(?:PDF|MARKDOWN|DOCX|WORD)(?:_(?:PDF|MARKDOWN|DOCX|WORD|MD|ET|AND))*)\.md$/;
+  const modeAliasIdentity=name=>MODE_NAME.test(name)?name.replace(/_MODE_\d+_/,'_MODE_'):null;
+  const dedicatedModeMatches=(family,name)=>(family==='RA'?READ_ALOUD_MODE_NAME:DOCUMENT_MODE_NAME).test(name);
+  function modeSelectionName(name,available){
+    if(available.includes(name))return name;
+    const candidates=available.filter(candidate=>modeAliasIdentity(candidate)===modeAliasIdentity(name));
+    return candidates.length===1?candidates[0]:name;
+  }
+  const localGroups = {public:localRepo,private:{items:[],active:new Set(),busy:false},modes:{items:[],active:new Set(),busy:false}};
+  const MAX_RULE_SELECTION=20;
   const autoCount=config=>LOCAL_GROUPS.reduce((n,c)=>n+config[c].length,0);
   const AUTO_KEY='noxoz_solo_auto_inject_v600';
+  const FLOAT_ID='noxoz-solo-inject-floating';
+  const FLOAT_POS_KEY='noxoz.solo.floatingInject.position.v1';
+  let floatingButton, floatingNotice, floatingPosition, floatingNoticeTimer;
+  let floatingRunning=false;
+  // Dedicated buttons share the same injection lock; their positions are independent of S.
+  const FAMILY_INJECTION=Object.freeze({
+    CTX:Object.freeze({name:'_RULES_SOLOLAST_CONTEXTUALISATION.md',prefix:'Désactive et remplace toutes les règles SOLO Contextualisation actuellement actives dans ce chat par celles ci-dessous, sans modifier les autres familles SOLO.'}),
+    SCR:Object.freeze({name:'_RULES_SOLOLAST_SCRIPTING.md',prefix:'Désactive et remplace toutes les règles SOLO Scripting actuellement actives dans ce chat par celles ci-dessous, sans modifier les autres familles SOLO.'}),
+    OPE:Object.freeze({name:'_RULES_SOLOLAST_RULESOPERATOR.md',prefix:'Désactive et remplace toutes les règles SOLO Operator actuellement actives dans ce chat par celles ci-dessous, sans modifier les autres familles SOLO.'}),
+    RA:Object.freeze({category:'modes',prefix:'Désactive et remplace exclusivement les versions précédentes du mode SOLO Read Aloud par les règles ci-dessous. Active ce mode en complément des familles et autres modes déjà actifs, sans modifier leurs versions ni leurs états d’activation.'}),
+    DOC:Object.freeze({category:'modes',prefix:'Désactive et remplace exclusivement les versions précédentes du mode SOLO Création de documents PDF, Markdown et DOCX par les règles ci-dessous. Active ce mode en complément des familles et autres modes déjà actifs, sans modifier leurs versions ni leurs états d’activation.'})
+  });
+  const familyButtons=new Map(),familyPositions=new Map();
+  let floatingNoticeAnchor=null;
+  const familyPositionKey=family=>`noxoz.solo.floatingInject.${family}.position.v1`;
   const CATEGORY_ACTIVE_KEY='noxoz_solo_category_active_v600:';
   const PUBLIC_AUTO_NAMES=['_RULES_SOLOLAST_CONTEXTUALISATION.md','_RULES_SOLOLAST_SCRIPTING.md','_RULES_SOLOLAST_RULESOPERATOR.md'];
-  let autoConfig={public:[],private:[],modes:[]};
-  let injectionBusy=false, autoSaving=false, autoContext=null, categoryContext=null;
+  let autoConfig={public:[],private:[],modes:[],publicSource:'local',modesSource:'local'};
+  let injectionBusy=false, autoSaving=false, categoryContext=null;
   let statusText = 'Ready';
   let statusKind = 'ready';
-  let root, content, footer, statusArea, logOutput;
+  let root, content, statusArea, logOutput;
   let writingLayout = false;
 
   const clamp = (v, min, max) => Math.max(min, Math.min(v, max));
@@ -96,11 +154,49 @@
   const isMaxi = () => ui.displayMode === 'maxiUser' || ui.displayMode === 'maxiDev';
   const geo = () => ui.geometry[generic.storageKey(ui.displayMode)];
   const debugActive = () => isDev();
+  // Global Developer DEBUG filter. Standard logs remain timestamped in both states.
+  // New key: the former advanced-only setting cannot silently enable global DEBUG.
+  const ADVANCED_LOG_KEY = 'noxoz_solo_debug_logging_v1';
+  let advancedLogging = false;
+  const advancedDebugActive = () => debugActive() && advancedLogging;
+  async function loadAdvancedLogging() {
+    try { advancedLogging = (await chrome.storage.local.get(ADVANCED_LOG_KEY))[ADVANCED_LOG_KEY] === true; }
+    catch (e) { advancedLogging = false; line(`DEBUG preference unavailable: ${e.message}`, 'WARN'); }
+  }
+  function renderAdvancedLogging(parent) {
+    const label = el('label','solo-advanced-log-setting',null,parent);
+    el('span','', 'DEBUG',label);
+    const select = el('select','solo-advanced-log-select',null,label);
+    select.setAttribute('aria-label','DEBUG');
+    select.title = 'Enable all detailed Developer DEBUG messages; standard logs and timestamps remain enabled';
+    for (const [value,caption] of [['off','OFF'],['on','ON']]) {
+      const option = el('option','',caption,select); option.value = value;
+    }
+    select.value = advancedLogging ? 'on' : 'off';
+    select.addEventListener('pointerdown',event=>event.stopPropagation());
+    select.addEventListener('click',event=>event.stopPropagation());
+    select.addEventListener('change',async()=>{
+      const previous = advancedLogging;
+      const requested = select.value === 'on';
+      advancedLogging = requested;
+      select.disabled = true;
+      try {
+        await chrome.storage.local.set({[ADVANCED_LOG_KEY]:requested});
+        line(`DEBUG ${requested?'ON':'OFF'}.`,'INFO');
+      } catch(e) {
+        advancedLogging = previous;
+        select.value = previous?'on':'off';
+        line(`Could not save DEBUG preference: ${e.message}`,'WARN');
+      } finally { select.disabled = false; }
+    });
+  }
   const line = (message, severity = 'INFO') => {
     // Developer diagnostics exist only while Maxi Developer is active.
     // User and Mini modes do not silently accumulate a hidden DEBUG history.
     if (!debugActive()) return;
-    const formatted = `${stamp()} [${severity}] ${message}`;
+    // DEBUG OFF filters only newly emitted DEBUG entries; keep previous history.
+    if (severity === 'DEBUG' && !advancedLogging) return;
+    const formatted = `${stamp()} [${severity === 'WARN' ? 'WARNING' : severity}] ${message}`;
     events.push(formatted);
     if (events.length > 500) events.splice(0, events.length - 500);
     if (severity === 'ERROR') console.error('[SOLO DEBUG]', formatted);
@@ -112,7 +208,7 @@
     statusText = text;
     statusKind = kind;
     if (statusArea) { statusArea.textContent = `Status: ${text}`; statusArea.dataset.kind = kind; }
-    line(text, kind === 'error' ? 'ERROR' : 'STATUS');
+    line(text, kind === 'error' ? 'ERROR' : kind === 'warning' ? 'WARN' : 'STATUS');
   };
   const el = (tag, cls, text, parent) => {
     const n = document.createElement(tag);
@@ -143,9 +239,10 @@
     try {
       await chrome.storage.local.set({[STORAGE_KEY]: {
         displayMode:ui.displayMode,view:ui.view,size:ui.size,
-        mainTab:ui.mainTab,publicSource:ui.publicSource,
-        geometry:structuredClone(ui.geometry)
+        mainTab:ui.mainTab,publicSource:ui.publicSource,ciSource:ui.ciSource,
+        geometry:structuredClone(ui.geometry), alwaysVisible:ui.alwaysVisible, developerSplit:ui.developerSplit
       }});
+      await messageAsync({type:'SOLO_UI_TAB_SET',mode:ui.displayMode,visible:panelVisible});
     } catch (e) { line(`Could not persist layout: ${e.message}`, 'WARN'); }
   };
   const geometryValid = (incoming, dest) => {
@@ -160,6 +257,7 @@
       if (!data || typeof data !== 'object') return;
       if (['public','private','modes','ci'].includes(data.mainTab)) ui.mainTab = data.mainTab;
       if (['local','remote'].includes(data.publicSource)) ui.publicSource = data.publicSource;
+      if (['local','remote'].includes(data.ciSource)) ui.ciSource=data.ciSource;
       if (data.geometry) {
         for (const mode of MODES) geometryValid(data.geometry[mode],ui.geometry[mode]);
       } else {
@@ -168,11 +266,12 @@
         geometryValid(data.user,ui.geometry.maxiUser);
         geometryValid(data.developer,ui.geometry.maxiDev);
       }
-      // A normal refresh is intentionally hidden. Only explicit Reload X restores mode.
+      if (MODES.includes(data.displayMode)) assignMode(data.displayMode);
+      ui.alwaysVisible=data.alwaysVisible===true;
+      if(typeof data.developerSplit==='number' && Number.isFinite(data.developerSplit))ui.developerSplit=clamp(data.developerSplit,0,1);
     } catch (e) {line(`Layout defaults in use: ${e.message}`, 'WARN');}
   };
   const bounds = () => ({w:Math.max(30,window.innerWidth),h:Math.max(30,window.innerHeight)});
-  const minWidth = mode => Number(genericConfig.modes?.[mode]?.minWidth) || 24;
   const minHeight = mode => Number(genericConfig.modes?.[mode]?.minHeight) || 24;
   const initializeGeometry = () => {
     const m = geo(), b = bounds(), mode = ui.displayMode;
@@ -199,12 +298,16 @@
     root.classList.toggle('solo-developer',isDev());
     root.classList.toggle('solo-maxi',isMaxi());
     root.classList.toggle('solo-hidden',!panelVisible);
+    root.classList.toggle('cgx-mode-button',isButton());
+    root.classList.toggle('cgx-mode-mini',isMini());
+    root.classList.toggle('cgx-mode-maxi',isMaxi());
+    root.classList.toggle('cgx-dev',isDev());
     const safeW=Math.max(24,b.w-2*VIEWPORT_MARGIN),safeH=Math.max(24,b.h-2*VIEWPORT_MARGIN);
-    const defaultWidth = mode==='button'?50:(mode==='mini'?126:261);
-    const width=clamp(Number(m.w)||defaultWidth,Math.min(minWidth(mode),safeW),safeW);
+    const defaultWidth = mode==='button'?80:(mode==='mini'?126:261);
+    const width=mode==='button'?Math.min(80,safeW):generic.clampSize(mode,{width:m.w??defaultWidth,height:m.h??safeH},b.w,b.h).width;
     // MINI defaults to its natural content height; after manual resize it is fixed.
     let height=null;
-    if (mode==='maxiUser'||mode==='maxiDev') height=clamp(Number(m.h)||safeH,Math.min(minHeight(mode),safeH),safeH);
+    if (mode==='maxiUser'||mode==='maxiDev') height=generic.clampSize(mode,{width,height:m.h??safeH},b.w,b.h).height;
     else if (mode==='mini' && Number.isFinite(m.h)) height=clamp(m.h,Math.min(minHeight(mode),safeH),safeH);
     m.w=width;
     if (height!==null) m.h=height;
@@ -218,61 +321,61 @@
     initializeGeometry();
     const measured=root.getBoundingClientRect();
     const actualHeight=height ?? Math.min(safeH,Math.max(24,measured.height));
-    const pos=generic.clampPosition({left:m.x,top:m.y},width,actualHeight,b.w,b.h);
+    const pos=generic.clampPosition({left:m.x,top:m.y},measured.width||width,actualHeight,b.w,b.h);
     m.x=pos.left;m.y=pos.top;
     Object.assign(root.style,{left:`${m.x}px`,top:`${m.y}px`});
   };
+  const uiProxy = () => ({mode:ui.size,dev:isDev(),alwaysVisible:ui.alwaysVisible,visible:panelVisible});
+  function assignMode(mode) {
+    const proxy=uiProxy();generic.applyLogicalMode(proxy,mode);
+    ui.displayMode=generic.logicalMode(proxy);ui.view=proxy.dev?'developer':'user';ui.size=proxy.mode;
+  }
   const setDisplayMode = mode => {
     if (!MODES.includes(mode)||mode===ui.displayMode) return;
-    const proxy={mode:ui.size,dev:isDev()};
-    generic.applyLogicalMode(proxy,mode);
-    ui.displayMode=mode;
-    ui.view=proxy.dev?'developer':'user';
-    ui.size=proxy.mode==='button'?'button':proxy.mode;
-    line(`Display level changed to ${mode}`, 'DEBUG');
-    render();
-    void saveLayout();
+    assignMode(mode);line(`Display level changed to ${mode}`, 'DEBUG');render();void saveLayout();
   };
+  function genericActions(event) {
+    const action=event.target.closest('[data-action]')?.dataset.action;
+    if (!action) return;
+    event.stopPropagation();
+    switch(action){
+      case 'toggle-av': {const proxy=uiProxy();ui.alwaysVisible=generic.toggleVisibilityPreference(proxy);render();void saveLayout();break;}
+      case 'mode-down': setDisplayMode(generic.previous(ui.displayMode));break;
+      case 'mode-up': setDisplayMode(generic.next(ui.displayMode));break;
+      case 'toggle-dev': setDisplayMode(isDev()?'maxiUser':'maxiDev');break;
+      case 'reload': void reloadExtension();break;
+      case 'pick-folder': void selectLocalRepositoryFolder();break;
+      case 'clear-folder': void clearLocalRepositoryFolder();break;
+      case 'clear-log': events.length=0;if(logOutput)logOutput.textContent='';break;
+      case 'copy-log': void copyLogs();break;
+      case 'export-log': void saveLogs();break;
+    }
+  }
   const createTop = () => {
     if (isButton()) {
-      const shell=el('div','solo-button-shell',null,root);
-      btn('S','SOLO Control Center - compact button',()=>setDisplayMode('mini'),shell,'solo-button-exp');
-      const advance=btn('>','Expand BUTTON to MINI',()=>setDisplayMode('mini'),shell,'noxoz-ui-arrow');
-      advance.setAttribute('aria-label','Next display level: Mini');
-      attachDrag(shell);
-      return;
+      const shell=el('div','cgx-button-shell',null,root);shell.dataset.drag='true';
+      btn('S','SOLO Control Center - compact button',()=>setDisplayMode('mini'),shell,'solo-button-exp cgx-button-exp');
+      shell.insertAdjacentHTML('beforeend',generic.visibilityButton(uiProxy(),'button')+'<button type="button" class="noxoz-ui-arrow" data-action="mode-up" title="Expand BUTTON to MINI">&gt;</button>');
+    } else if(isMini()) {
+      const head=el('div','cgx-header',null,root);head.dataset.drag='true';
+      head.innerHTML='<div class="cgx-title-row"><div class="cgx-mini-title cgx-title" title="SOLO Control Center">SOLO Control</div>'+generic.visibilityButton(uiProxy(),'mini')+'</div>'+generic.navControls('mini');
     }
-    const head=el('div','solo-head',null,root);
-    const title=el('div','solo-heading',isMini()?'SOLO Control':`SOLO Control Center @NoXoZ.be - v${VERSION}`,head);
-    title.title='Drag SOLO Control Center';
-    // Attach drag to the whole header; navigation and Reload X stop pointer propagation.
-    attachDrag(head);
-    const row=el('div','solo-head-controls',null,head);
-    if (isDev()) btn('Reload X','Reload extension and restore MAXI DEV',reloadExtension,row,'solo-reload');
-    // Never show separate Mini, Maxi, User or Dev mode-switch buttons. The adjacent
-    // chevrons provide the exact BUTTON -> MINI -> MAXI USER -> MAXI DEV sequence.
-    const nav=el('div','noxoz-ui-nav',null,row);
-    nav.setAttribute('role','group');
-    nav.setAttribute('aria-label','SOLO display level controls');
-    const previous=generic.previous(ui.displayMode);
-    const next=generic.next(ui.displayMode);
-    const back=btn('<',previous?`Previous display level: ${previous}`:'Smallest display level',()=>{if(previous)setDisplayMode(previous);},nav,'noxoz-ui-arrow');
-    back.disabled=!previous;
-    back.setAttribute('aria-label','Previous display level');
-    const forward=btn('>',next?`Next display level: ${next}`:'Largest display level',()=>{if(next)setDisplayMode(next);},nav,'noxoz-ui-arrow');
-    forward.disabled=!next;
-    forward.setAttribute('aria-label','Next display level');
   };
   const statusBar = (parent, mini=false) => {
-    statusArea = el('div',mini?'solo-status solo-status-mini':'solo-status',`Status: ${statusText}`,parent);
+    statusArea = el('div',mini?'solo-status solo-status-mini cgx-status':'solo-status cgx-status',`Status: ${statusText}`,parent);
     statusArea.dataset.kind = statusKind;
   };
-  const addDonate = parent => linkButton(isMini()?'♡ Support ♡':'♡ Click to Support This Project ♡', 'Support via Stripe', DONATE_URL,parent,'solo-donate');
-  const addAttribution = parent => el('div','solo-attribution',`@NoXoZ.be · v${VERSION}`,parent);
+  const addDonate = parent => parent.insertAdjacentHTML('beforeend',generic.supportButton(ui.displayMode));
+  const addAttribution = parent => parent.insertAdjacentHTML('beforeend',generic.miniFooter(VERSION));
 
-  const displayRuleName = name => name.startsWith(PUBLIC_RULE_PREFIX)
+  // Shared display-only formatter for local and future remote mode lists.
+  // Keep the canonical alias intact for lookup, selection and injection.
+  const modeDisplayName = name => MODE_NAME.test(name)
+    ? name.replace(/^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)_/, '').replace(/\.md$/, '').replaceAll('_',' ')
+    : null;
+  const displayRuleName = name => modeDisplayName(name) ?? (name.startsWith(PUBLIC_RULE_PREFIX)
     ? name.slice(PUBLIC_RULE_PREFIX.length).replace(/\.[^.]+$/u, '')
-    : name;
+    : name);
   const humanBytes = bytes => bytes >= 1024 ? `${Math.round(bytes / 1024)} KB` : `${bytes} B`;
 
   let blankStateId = crypto.randomUUID();
@@ -288,52 +391,29 @@
 
   async function loadActiveRulesForCurrentChat() {
     const key = chatContextKey();
-    publicRules.activeContextKey = key;
-    localRepo.activeContextKey = key;
     try {
       const localKey = `${ACTIVE_LOCAL_RULES_KEY_PREFIX}${location.origin}${statePath()}`;
       const stored = await chrome.storage.local.get([key,localKey]);
+      if(chatContextKey()!==key)return false;
+      publicRules.activeContextKey=localRepo.activeContextKey=key;
       publicRules.active = new Set(Array.isArray(stored[key]) ? stored[key].filter(name => typeof name === 'string' && name.startsWith(PUBLIC_RULE_PREFIX)) : []);
       localRepo.active = new Set(Array.isArray(stored[localKey]) ? stored[localKey].filter(name => typeof name === 'string' && name.startsWith(PUBLIC_RULE_PREFIX)) : []);
-      publicRules.selected = new Set(publicRules.active);
-      localRepo.selected = new Set(localRepo.active);
       line(`Loaded public/local SOLO active state: ${publicRules.active.size}/${localRepo.active.size} rule(s).`, 'DEBUG');
     } catch (error) {
+      if(chatContextKey()!==key)return false;
       publicRules.active = new Set();
       localRepo.active = new Set();
       line(`Could not load active SOLO state: ${error.message}`, 'WARN');
     }
+    return chatContextKey()===key;
   }
 
-  async function saveLocalActiveRulesForCurrentChat(names) {
-    const clean = [...new Set(names)].filter(name => typeof name === 'string' && name.startsWith(PUBLIC_RULE_PREFIX));
-    const key = `${ACTIVE_LOCAL_RULES_KEY_PREFIX}${location.origin}${statePath()}`;
-    await chrome.storage.local.set({[key]:clean});
-    localRepo.activeContextKey = chatContextKey();
-    localRepo.active = new Set(clean);
-    return clean;
-  }
-
-  async function saveActiveRulesForCurrentChat(names) {
-    const key = chatContextKey();
-    const clean = [...new Set(names)].filter(name => typeof name === 'string' && name.startsWith(PUBLIC_RULE_PREFIX));
-    await chrome.storage.local.set({[key]: clean});
-    publicRules.activeContextKey = key;
-    publicRules.active = new Set(clean);
-    return clean;
-  }
-
-
-  async function ensureActiveRulesContext(preserveSelection = false) {
+  async function ensureActiveRulesContext() {
     const key = chatContextKey();
     if (key === publicRules.activeContextKey) return;
-    const wanted = preserveSelection ? new Set(publicRules.selected) : null;
-    const wantedLocal = preserveSelection ? new Set(localRepo.selected) : null;
-    await loadActiveRulesForCurrentChat();
+    if(!await loadActiveRulesForCurrentChat())return;
     await restoreLocalRepository();
-    if (wanted) publicRules.selected = wanted;
-    if (wantedLocal) localRepo.selected = wantedLocal;
-    line('Chat context changed; public SOLO active-state baseline reloaded.', 'DEBUG');
+    if(chatContextKey()===key)line('Chat context changed; public SOLO active-state baseline reloaded.', 'DEBUG');
   }
 
   // Directory handles belong to the extension origin, not ChatGPT's page origin.
@@ -353,6 +433,7 @@
   }
 
   async function selectLocalRepositoryFolder() {
+    if(folderClearing)return;
     try {
       status('Opening secure extension folder selector...','busy');
       const result = await messageAsync({type:'SOLO_OPEN_LOCAL_REPO_PICKER'});
@@ -363,62 +444,84 @@
     }
   }
 
+  let folderClearing=false;
+  async function clearLocalRepositoryFolder(){
+    if(folderClearing||injectionBusy||floatingRunning||LOCAL_GROUPS.some(c=>localGroups[c].busy)){status('Wait until the current local operation finishes.','warning');return;}
+    folderClearing=true;
+    try {
+      const result=await messageAsync({type:'SOLO_LOCAL_REPO_CLEAR'});
+      if(!result?.ok)throw new Error(result?.error||'Could not clear repository selection.');
+      localRepo.name=null;localRepo.handle=null;localRepo.permission='none';if(ci.source==='local')ci.text=null;
+      for(const group of Object.values(localGroups))group.items=[];
+      resetComparison();
+      status('Local repository selection cleared. No source files modified.','success');render();
+    }catch(error){status(`Clear repository failed: ${error.message}`,'error');}
+    finally{folderClearing=false;}
+  }
+
   function localDisplayName(name) {
-    return name.replace(/^_RULES_SOLOLAST_|^_MODE_SOLOLAST_|^_RULES_PRIVATE_SOLO\d+_/,'').replace(/\.md$/i,'').replaceAll('_',' ');
+    return modeDisplayName(name) ?? name.replace(/^_RULES_SOLOLAST_|^_RULES_PRIVATE_SOLO\d+_/,'').replace(/\.md$/i,'').replaceAll('_',' ');
   }
   function sanitizeAuto(value) {
-    const result={public:[],private:[],modes:[]};
+    const result={public:[],private:[],modes:[],publicSource:value?.publicSource==='remote'?'remote':'local',modesSource:value?.modesSource==='remote'?'remote':'local'};
+    const valid=n=>typeof n==='string'&&n.endsWith('.md')&&!/[\\/]/.test(n)&&n.length<=180;
     for(const category of LOCAL_GROUPS) if(Array.isArray(value?.[category])) {
-      const prefix=category==='public'?'_RULES_SOLOLAST_':category==='private'?'_RULES_PRIVATE_':'_MODE_SOLOLAST_';
-      result[category]=[...new Set(value[category].filter(n=>typeof n==='string'&&n.startsWith(prefix)&&n.endsWith('.md')&&!/[\\/]/.test(n)&&n.length<=180))];
-      if(category==='public') result.public=result.public.filter(n=>PUBLIC_AUTO_NAMES.includes(n));
+      result[category]=[...new Set(value[category].filter(n=>valid(n)&&(category==='modes'?MODE_NAME.test(n):category==='public'?n.startsWith('_RULES_SOLOLAST_')&&!n.includes('_MODE_'):n.startsWith('_RULES_PRIVATE_'))))];
     }
+    // Migrate any selected public mode aliases into the independent Modes category.
+    if(Array.isArray(value?.public))result.modes=[...new Set([...result.modes,...value.public.filter(n=>valid(n)&&MODE_NAME.test(n))])];
     return result;
   }
   async function loadAutoConfig() {
     autoConfig=sanitizeAuto((await chrome.storage.local.get(AUTO_KEY))[AUTO_KEY]);
+    ui.publicSource=autoConfig.publicSource;ui.modesSource=autoConfig.modesSource;
   }
   async function setAutoRule(category,name,checked) {
     if(autoSaving) return;
     autoSaving=true;
     try {
       await loadAutoConfig();
-      const next=new Set(autoConfig[category]);
+      const available=category==='modes'?(autoConfig.modesSource==='remote'?remoteModes.items:localGroups.modes.items).map(r=>r.name):[];
+      const next=new Set(autoConfig[category].map(n=>category==='modes'?modeSelectionName(n,available):n));
       if(checked) next.add(name); else next.delete(name);
       const value=sanitizeAuto({...autoConfig,[category]:[...next]});
-      if(checked && autoCount(value)>MAX_MESSAGE_ATTACHMENTS)throw new Error(`Maximum ${MAX_MESSAGE_ATTACHMENTS} files across Public, Private and Modes. Deselect another file first.`);
+      if(checked && autoCount(value)>MAX_RULE_SELECTION)throw new Error(`Maximum ${MAX_RULE_SELECTION} files across Public, Private and Modes. Deselect another file first.`);
       await chrome.storage.local.set({[AUTO_KEY]:value});
       autoConfig=value;
-      status('Auto Inject preferences saved for future new chats.','success');
-    } catch(e) {status(`Auto Inject preferences could not be saved: ${e.message}`,'error');}
+      status('Button Injection selection saved.','success');
+    } catch(e) {status(`Button Injection preferences could not be saved: ${e.message}`,'error');}
     finally {autoSaving=false;render();}
   }
   function renderAutoSection(parent,category) {
     const section=el('div','solo-auto-section',null,parent);
-    el('div','solo-section-label',`AUTO INJECT — LOCAL (${autoCount(autoConfig)}/${MAX_MESSAGE_ATTACHMENTS})`,section);
-    const names=category==='public'?PUBLIC_AUTO_NAMES:[...new Set([...localGroups[category].items.map(r=>r.name),...autoConfig[category]])];
-    if(!names.length) el('p','solo-hint','List local files to configure Auto Inject.',section);
+    el('div','solo-section-label',`BUTTON INJECTION — ${category==='public'?autoConfig.publicSource.toUpperCase():category.toUpperCase()+' '+(category==='modes'?autoConfig.modesSource.toUpperCase():'LOCAL')} (${autoCount(autoConfig)}/${MAX_RULE_SELECTION})`,section);
+    const items=category==='public'&&autoConfig.publicSource==='remote'?publicRules.items:category==='modes'&&autoConfig.modesSource==='remote'?remoteModes.items:localGroups[category].items;
+    const selected=category==='modes'?autoConfig.modes.map(n=>modeSelectionName(n,items.map(r=>r.name))):autoConfig[category];
+    const names=category==='public'?sortPublic([...new Set([...PUBLIC_AUTO_NAMES,...items.map(r=>r.name),...autoConfig.public])]):[...new Set([...items.map(r=>r.name),...selected])];
+    if(!names.length) el('p','solo-hint','List files from the selected source to configure Button Injection.',section);
     for(const name of names) {
       const row=el('label','solo-auto-row',null,section);
       const check=el('input','solo-rule-check',null,row);
-      check.type='checkbox';check.checked=autoConfig[category].includes(name);check.disabled=autoSaving;
+      check.type='checkbox';check.checked=selected.includes(name);check.disabled=autoSaving;
       check.addEventListener('change',()=>void setAutoRule(category,name,check.checked));
       const text=el('span','',localDisplayName(name),row);text.title=name;
+      const metadata=(category==='public'&&autoConfig.publicSource==='remote'?publicRules.items:category==='modes'&&autoConfig.modesSource==='remote'?remoteModes.items:localGroups[category].items).find(r=>r.name===name);
+      if(metadata)el('span','solo-rule-meta',`${metadata.version||'unknown'} · ${humanBytes(metadata.size||0)}`,row);
     }
-    el('div','solo-hint','New chats only. Manual Apply is independent. Live folder access required.',section);
+    el('div','solo-hint','Click the floating green S to send all selected Public, Private and Modes files together: one native Ctrl+Shift+V and one Send. Public and Modes each use their selected source; Private is always local. Keep this tab focused; the clipboard is replaced. Local files require live folder access. CTX, SCR and OPE each inject only their own public family from the same Local/Remote source, independently of checkboxes. RA and DOC inject and activate their modes from the selected Modes source independently of checkboxes.',section);
   }
   async function loadCategoryActive() {
     const key=chatContextKey();
     if(categoryContext===key)return;
     const record=conversationPath()?(await chrome.storage.local.get(CATEGORY_ACTIVE_KEY+location.origin+conversationPath()))[CATEGORY_ACTIVE_KEY+location.origin+conversationPath()]:null;
-    if(chatContextKey()!==key)throw new Error('Chat changed while reading local state.');
-    for(const category of ['private','modes']) {
-      const group=localGroups[category];group.active=new Set(Array.isArray(record?.[category])?record[category]:[]);group.selected=new Set(group.active);
+    if(chatContextKey()!==key)return false; // Discard stale asynchronous state; the monitor refreshes the new chat.
+    for(const category of LOCAL_GROUPS.filter(c=>c!=='public')) {
+      const group=localGroups[category];group.active=new Set(Array.isArray(record?.[category])?record[category]:[]);
     }
-    categoryContext=key;
+    categoryContext=key;return true;
   }
   async function listLocalCategory(category='public') {
-    const group=localGroups[category];if(group.busy)return;
+    const group=localGroups[category];if(group.busy||folderClearing)return;
     group.busy=true;status(`Listing local ${category} SOLO files...`,'busy');
     try {
       await loadCategoryActive();
@@ -427,13 +530,11 @@
       localRepo.name=result.name||localRepo.name;localRepo.handle=localRepo.name?{kind:'directory'}:null;
       localRepo.permission=result.permission||'granted';
       group.items=result.items||[];
-      const available=new Set(group.items.map(r=>r.name));group.selected=new Set([...group.selected].filter(n=>available.has(n)));
       group.listedAt=new Date().toISOString();
       status(`Local ${category}: ${group.items.length} file(s) · ${localRepo.permission==='snapshot'?'snapshot, reselect for fresh files':'live'}.`,'success');
     } catch(e){status(`Local ${category} listing failed: ${e.message}`,'error');}
     finally{group.busy=false;render();}
   }
-  async function listLocalPublicRules(){return listLocalCategory('public');}
   function renderLocalPublicRules(parent){renderLocalCategory(parent,'public');}
   function renderLocalCategory(parent,category){
     const group=localGroups[category], label=category==='modes'?'SOLO Modes':`${category==='public'?'Public':'Private'} SOLO Rules`;
@@ -442,77 +543,133 @@
     el('div','solo-hint',localRepo.name?`Selected local repo: ${localRepo.name} · ${localRepo.permission}`:'No local repository selected yet.',parent);
     const listButton=btn(`List ${label} from Local Repo`,'Read matching files from the selected local repository',()=>void listLocalCategory(category),parent,'solo-primary solo-wide');
     listButton.disabled=group.busy;
+    if(category!=='private')renderComparison(parent,category);
     renderAutoSection(parent,category);
-    el('div','solo-section-label','MANUAL INJECTION',parent);
-    if(!group.items.length)el('p','solo-hint','List local files first. No GitHub access is used.',parent);
-    const list=el('div','solo-rule-list solo-local-rule-list',null,parent);
-    for(const rule of group.items){
-      const selected=group.selected.has(rule.name);
-      const row=el('label',`solo-rule-row solo-local-rule-row${selected?' solo-rule-selected':''}`,null,list);row.title=rule.name;
-      row.setAttribute('aria-selected',String(selected));
-      const checkbox=el('input','solo-rule-check',null,row);checkbox.type='checkbox';checkbox.checked=selected;
-      checkbox.addEventListener('change',()=>{if(checkbox.checked)group.selected.add(rule.name);else group.selected.delete(rule.name);render();});
-      const text=el('span','solo-rule-text',null,row);el('strong','solo-rule-name',localDisplayName(rule.name),text);
-      el('span','solo-rule-meta',`${rule.version||'version unknown'} · ${humanBytes(rule.size||0)} · LOCAL`,text);
-    }
-    const actions=el('div','solo-actions solo-rule-actions',null,parent);
-    btn('Select All','Select all listed files for manual Apply',()=>{group.selected=new Set(group.items.map(r=>r.name));render();},actions,'solo-secondary');
-    btn('Clear','Clear only manual selection',()=>{group.selected.clear();render();},actions,'solo-secondary');
-    const apply=btn(`Apply Selected (${group.selected.size})`,'Explicit manual load / RELOAD; deselected files in this category are deactivated',()=>void applyLocalCategory(category),actions,'solo-primary');
-    apply.disabled=injectionBusy||publicRules.applying||(!group.selected.size&&!group.active.size&&!(category==='public'&&publicRules.active.size));
   }
 
   function renderPublicRules(parent) {
     el('div','solo-section-label','PUBLIC SOLO RULES',parent);
-    btn('List Public SOLO Rules from GitHub','Discover every public file whose name starts with _RULES_SOLOLAST_',listPublicRules,parent,'solo-primary solo-wide');
-    const hint = el('div','solo-hint','Live GitHub Contents API · prefix: _RULES_SOLOLAST_',parent);
+    const listButton=btn('List Public SOLO Rules from GitHub','Discover public aliases in GitHub SOLOLAST/',listPublicRules,parent,'solo-primary solo-wide');
+    listButton.disabled=publicRules.busy;
+    renderComparison(parent);
+    const hint = el('div','solo-hint','Live GitHub Contents API · SOLOLAST/',parent);
     hint.title = REPO_URL;
-    if (!publicRules.items.length) {
-      el('p','solo-hint solo-guidance','Click List Public SOLO Rules from GitHub to discover the current public SOLOLAST files.',parent);
-      return;
+    if (!publicRules.items.length) el('p','solo-hint solo-guidance','List current public SOLOLAST files to see live metadata.',parent);
+    const preview=btn('Preview Selected Public Rules','Read selected public files from GitHub without injecting',previewSelectedPublicRules,parent,'solo-secondary solo-wide');
+    preview.disabled=publicRules.busy||injectionBusy||!autoConfig.public.length;
+    for (const rule of remotePreview.items) {
+      const detail=el('details','solo-remote-rule-preview',null,parent);
+      el('summary','',`${displayRuleName(rule.name)} · ${rule.version||'unknown'} · ${humanBytes(rule.size)}`,detail);
+      el('pre','solo-rule-snippet',(rule.content||'').slice(0,1700),detail);
     }
-
-    const list = el('div','solo-rule-list',null,parent);
-    for (const rule of publicRules.items) {
-      const selected = publicRules.selected.has(rule.name);
-      const row = el('label',`solo-rule-row${selected ? ' solo-rule-selected' : ''}`,null,list);
-      row.title = rule.name;
-      row.setAttribute('aria-selected', selected ? 'true' : 'false');
-      const checkbox = el('input','solo-rule-check',null,row);
-      checkbox.type = 'checkbox';
-      checkbox.checked = selected;
-      checkbox.addEventListener('change', () => {
-        if (checkbox.checked) publicRules.selected.add(rule.name);
-        else publicRules.selected.delete(rule.name);
-        render();
-      });
-      const text = el('span','solo-rule-text',null,row);
-      const name = el('strong','solo-rule-name',displayRuleName(rule.name),text);
-      name.title = rule.name;
-      const metaText = `${rule.version || 'version unknown'} · ${humanBytes(rule.size || 0)} · ${String(rule.sha || '').slice(0,10)}`;
-      const meta = el('span','solo-rule-meta',metaText,text);
-      meta.title = `Version / size / Git blob: ${metaText}`;
+  }
+  function renderRemoteModes(parent){
+    el('div','solo-section-label','REMOTE SOLO MODES',parent);
+    const list=btn('List SOLO Modes from GitHub','Discover mode aliases in GitHub SOLOLAST/',listRemoteModes,parent,'solo-primary solo-wide');
+    list.disabled=remoteModes.busy;
+    renderComparison(parent,'modes');
+    el('div','solo-hint','Live GitHub Contents API · SOLOLAST/',parent);
+    const preview=btn('Preview Selected Modes','Read selected modes without injecting',previewSelectedModes,parent,'solo-secondary solo-wide');
+    preview.disabled=remoteModes.busy||modePreview.busy||injectionBusy||!autoConfig.modes.length;
+    for(const rule of modePreview.items){
+      const detail=el('details','solo-remote-rule-preview',null,parent);
+      el('summary','',`${displayRuleName(rule.name)} · ${rule.version||'unknown'} · ${humanBytes(rule.size)}`,detail);
+      el('pre','solo-rule-snippet',(rule.content||'').slice(0,1700),detail);
     }
-    const row = el('div','solo-actions solo-rule-actions',null,parent);
-    btn('Select All','Select every listed public SOLO rule',()=>{publicRules.selected=new Set(publicRules.items.map(r=>r.name));render();},row,'solo-secondary');
-    btn('Clear','Clear public SOLO rule selection',()=>{publicRules.selected.clear();render();},row,'solo-secondary');
-    const apply = btn(`Apply Selected (${publicRules.selected.size})`,'Original GitHub immutable-link Apply: request model-side reading',applySelectedPublicRules,row,'solo-primary');
-    apply.disabled = (publicRules.selected.size === 0 && publicRules.active.size === 0 && localRepo.active.size === 0) || publicRules.applying;
-    const download = btn(`Download and Apply (${publicRules.selected.size})`,'Fetch current immutable GitHub file bytes and attach newly selected .md files to this ChatGPT chat',downloadAndApplyPublicRules,parent,'solo-primary solo-wide solo-download-apply');
-    download.disabled = publicRules.applying || (publicRules.selected.size === 0 && publicRules.active.size === 0 && localRepo.active.size === 0);
-    if (remotePreview.items.length) {
-      el('div','solo-section-label','DOWNLOADED RULE PREVIEW',parent);
-      for (const rule of remotePreview.items) {
-        const detail=el('details','solo-remote-rule-preview',null,parent);
-        const summary=el('summary','',`${displayRuleName(rule.name)} · ${rule.version||'unknown'} · ${humanBytes(rule.size)} · ${String(rule.sha||'').slice(0,10)}`,detail);
-        summary.title=rule.name;
-        el('pre','solo-rule-snippet',(rule.content||'').slice(0,1700),detail);
+    renderAutoSection(parent,'modes');
+  }
+  async function listRemoteModes(){
+    if(remoteModes.busy)return;
+    remoteModes.busy=true;remoteModes.items=[];remoteModes.commitSha=null;modePreview.items=[];
+    status('Listing remote SOLO modes…','busy');render();
+    try{
+      const result=await messageAsync({type:'SOLO_LIST_PUBLIC_RULES',category:'modes'});
+      if(!result?.ok)throw new Error(result?.error||'Mode listing failed.');
+      remoteModes.items=result.rules;remoteModes.commitSha=result.commitSha;remoteModes.listedAt=result.fetchedAt;
+      status(`Remote SOLO modes listed: ${result.rules.length}.`,'success');
+    }catch(e){status('Remote mode listing failed: '+e.message,'error');}
+    finally{remoteModes.busy=false;render();}
+  }
+  async function previewSelectedModes(){
+    if(remoteModes.busy||modePreview.busy||injectionBusy)return;
+    modePreview.busy=true;modePreview.items=[];
+    try{
+      const result=await messageAsync({type:'SOLO_DOWNLOAD_PUBLIC_RULES',category:'modes',names:[...autoConfig.modes]});
+      if(!result?.ok)throw new Error(result?.error||'Mode preview failed.');
+      modePreview.items=result.rules;status('Remote mode preview ready; nothing injected.','success');
+    }catch(e){status('Remote mode preview failed: '+e.message,'error');}
+    finally{modePreview.busy=false;render();}
+  }
+  async function selectModesSource(source){
+    if(!['local','remote'].includes(source)||autoSaving||injectionBusy)return;
+    autoSaving=true;
+    try{await loadAutoConfig();const next={...autoConfig,modesSource:source};await chrome.storage.local.set({[AUTO_KEY]:next});autoConfig=next;ui.modesSource=source;status(`Button Injection modes source: ${source}.`,'success');}
+    catch(e){status('Modes source preference failed: '+e.message,'error');}
+    finally{autoSaving=false;render();}
+  }
+  function resetComparison(){for(const state of [comparison,modeComparison]){state.generation++;state.rows=[];state.busy=false;}}
+  function versionComponents(version){
+    const match=String(version||'').match(/^(?:CTX|SCRIPT|OP)(\d+(?:\.\d+)*)$/);
+    return match?match[1].split('.').map(Number):null;
+  }
+  function comparisonColors(local,remote){
+    const l=versionComponents(local),r=versionComponents(remote);
+    if(!l||!r)return {local:l?'neutral':'unavailable',remote:r?'neutral':'unavailable',result:'unavailable'};
+    let order=0;
+    for(let i=0;i<Math.max(l.length,r.length);i++){order=(l[i]||0)-(r[i]||0);if(order)break;}
+    return order===0?{local:'current',remote:'current',result:'equal'}:order>0?{local:'current',remote:'older',result:'local-newer'}:{local:'older',remote:'current',result:'remote-newer'};
+  }
+  function renderComparison(parent,category='public'){
+    const comparison=category==='modes'?modeComparison:publicComparison();
+    const button=btn('Compare Local / Remote',category==='modes'?'Compare live version headers of all modes':'Compare live version headers of CTX, SCRIPT and OP',()=>void compareVersions(category),parent,'solo-secondary solo-wide solo-compare-button');
+    button.disabled=comparison.busy||folderClearing;
+    if(!comparison.rows.length)return;
+    const box=el('div','solo-compare-box',null,parent);
+    const head=el('div','solo-compare-row solo-compare-head',null,box);
+    el('span','',category==='modes'?'Mode':'Family',head);el('span','','L',head).title='Local';el('span','','R',head).title='Remote';
+    for(const row of comparison.rows){
+      const label=localDisplayName(row.name);
+      const colors=comparisonColors(row.local?.version,row.remote?.version);
+      const line=el('div','solo-compare-row',null,box);
+      el('span','solo-compare-name',label,line);
+      for(const side of ['local','remote']){
+        const value=row[side],kind=colors[side];
+        const node=el('span','solo-compare-version',value?.version||'N/A',line);
+        node.dataset.kind=kind;
+        node.title=value?.error||({current:colors.result==='equal'?'Same version':'Newer version',older:'Older version',neutral:'Other source unavailable',unavailable:'Version unavailable'}[kind]);
+        node.setAttribute('aria-label',(side==='local'?'Local':'Remote')+' '+node.textContent+' — '+node.title);
       }
     }
   }
+  function publicComparison(){return comparison;}
+  async function compareVersions(category='public'){
+    const comparison=category==='modes'?modeComparison:publicComparison();
+    if(comparison.busy||folderClearing)return;
+    const generation=++comparison.generation;
+    comparison.busy=true;comparison.rows=[];status('Comparing live Local / Remote versions…','busy');render();
+    try{
+      const result=await messageAsync({type:category==='modes'?'SOLO_COMPARE_MODE_VERSIONS':'SOLO_COMPARE_PUBLIC_VERSIONS'});
+      if(generation!==comparison.generation)return;
+      if(!result?.ok||!Array.isArray(result.rows))throw new Error(result?.error||'Comparison unavailable.');
+      comparison.rows=result.rows;
+      if(!result.rows.length){status(result.localError||result.remoteError?'No mode versions available: '+[result.localError,result.remoteError].filter(Boolean).join(' / '):'No modes found on either source.','warning');return;}
+      const outcomes=result.rows.map(row=>comparisonColors(row.local?.version,row.remote?.version).result);
+      status((result.localError||result.remoteError||outcomes.includes('unavailable'))?'Comparison incomplete — source/version unavailable.':outcomes.every(x=>x==='equal')?'Local / Remote versions match.':'Local / Remote version differences found.',!result.localError&&!result.remoteError&&outcomes.every(x=>x==='equal')?'success':'warning');
+    }catch(e){if(generation===comparison.generation)status('Version comparison failed: '+e.message,'error');}
+    finally{if(generation===comparison.generation){comparison.busy=false;render();}}
+  }
+  async function previewSelectedPublicRules(){
+    if(publicRules.busy||injectionBusy)return;
+    publicRules.busy=true;remotePreview.items=[];
+    try{const result=await messageAsync({type:'SOLO_DOWNLOAD_PUBLIC_RULES',names:sortPublic(autoConfig.public)});
+      if(!result?.ok)throw new Error(result?.error||'Preview failed.');
+      remotePreview.items=result.rules;status('Public rule preview ready; nothing injected.','success');
+    }catch(e){status(`Public preview failed: ${e.message}`,'error');}
+    finally{publicRules.busy=false;render();}
+  }
 
   // Browser-like top-level Maxi tabs. Only the selected panel is rendered;
-  // the existing complete CI/Remote/Local functions are retained below.
+  // CI and both public source selectors remain available.
   function selectMainTab(name) {
     if (!['public','private','modes','ci'].includes(name)) return;
     ui.mainTab = name;
@@ -520,17 +677,17 @@
     render();
     saveLayout();
   }
-  function selectPublicSource(source) {
-    if (!['local','remote'].includes(source)) return;
-    ui.publicSource = source;
-    line(`Public SOLO source selected: ${source}.`,'DEBUG');
-    render();
-    saveLayout();
+  async function selectPublicSource(source){
+    if(!['local','remote'].includes(source)||autoSaving||injectionBusy)return;
+    autoSaving=true;
+    try{await loadAutoConfig();const next={...autoConfig,publicSource:source};await chrome.storage.local.set({[AUTO_KEY]:next});autoConfig=next;ui.publicSource=source;status(`Button Injection public source: ${source}.`,'success');}
+    catch(e){status(`Public source preference failed: ${e.message}`,'error');}
+    finally{autoSaving=false;render();}
   }
   function renderMaxiTabs(parent) {
     const bar = el('div','solo-tab-bar',null,parent);
     bar.setAttribute('role','tablist');
-    const tabs = [['public','Public'],['private','Private'],['modes','Modes'],['ci','Custom Instructions']];
+    const tabs = [['public','Public'],['private','Private'],['modes','Modes'],['ci','CI']];
     for (const [id,label] of tabs) {
       const b = btn(label,`Open ${label} tab`,()=>selectMainTab(id),bar,`solo-tab${ui.mainTab===id?' solo-tab-current':''}`);
       b.setAttribute('role','tab');
@@ -552,6 +709,14 @@
       }
       if (ui.publicSource==='local') renderLocalPublicRules(pane);
       else {renderAutoSection(pane,'public');renderPublicRules(pane);}
+    } else if(ui.mainTab==='modes'){
+      const sources=el('div','solo-source-switch',null,pane);
+      sources.setAttribute('role','group');sources.setAttribute('aria-label','Modes source');
+      for(const source of ['local','remote']){
+        const b=btn(source==='local'?'Local':'Remote',`Select ${source} mode source`,()=>void selectModesSource(source),sources,`solo-source-btn${ui.modesSource===source?' solo-source-current':''}`);
+        b.setAttribute('aria-pressed',ui.modesSource===source?'true':'false');
+      }
+      if(ui.modesSource==='remote')renderRemoteModes(pane);else renderLocalCategory(pane,'modes');
     } else renderLocalCategory(pane,ui.mainTab);
   }
 
@@ -563,14 +728,23 @@
     const about = el('div','solo-about',null,parent);
     about.id = 'noxoz-solo-about';
     about.hidden = true;
-    about.textContent = `NoXoZ SOLO Control Center v${VERSION}. Maxi tabs: Public (Local/Remote), Private, Modes and Custom Instructions. Auto Inject is local only, with independent per-category preferences and manual RELOAD. Remote GitHub actions remain read-only and unchanged.`;
+    about.textContent = `NoXoZ SOLO Control Center v${VERSION}. Maxi tabs: Public (Local/Remote), Private, Modes (Local/Remote) and Custom Instructions. All selected SOLO rules use one grouped Button Injection. GitHub reads are read-only; Private always uses live local files.`;
   }
 
   function renderAccountCI(parent) {
     el('div','solo-section-label','ACCOUNT CUSTOM INSTRUCTIONS',parent);
-    btn('Update Account Custom Instructions','Fetch the current SOLOLAST Custom Instructions through the GitHub Contents API',fetchCI,parent,'solo-primary solo-wide');
-    const hint = el('div','solo-hint','Current GitHub blob · read-only source',parent);
-    hint.title = RAW_URL;
+    const sources=el('div','solo-source-switch',null,parent);
+    for(const source of ['local','remote']){
+      const b=btn(source==='local'?'Local':'Remote','Select CI source',()=>{if(ci.busy)return;ui.ciSource=source;ci.text=null;saveLayout();render();},sources,'solo-source-btn'+(ui.ciSource===source?' solo-source-current':''));
+      b.setAttribute('aria-pressed',String(ui.ciSource===source));b.disabled=ci.busy;
+    }
+    if(ui.ciSource==='local'){
+      btn('Select Local Repository Folder','Select or restore repository root',selectLocalRepositoryFolder,parent,'solo-secondary solo-wide');
+      el('div','solo-hint',localRepo.name? 'Selected local repo: '+localRepo.name:'No local repository selected yet.',parent);
+    }
+    btn('Update Account Custom Instructions','Fetch the current SOLOLAST Custom Instructions from selected source',fetchCI,parent,'solo-primary solo-wide');
+    const hint = el('div','solo-hint',ui.ciSource==='local'?'SOLOLAST/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md · live local':'Current GitHub blob · read-only source',parent);
+    hint.title = ui.ciSource==='local'?'SOLOLAST/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md':RAW_URL;
     if (ci.text) {
       const stampText = ci.fetchedAt ? new Date(ci.fetchedAt).toLocaleTimeString('en-GB',{hour12:false}) : 'now';
       el('div','solo-section-label',`PREVIEW · ${ci.sourceVersion || 'version unknown'} · ${ci.text.length} chars · ${stampText}`,parent);
@@ -588,48 +762,40 @@
   }
 
   function renderMini() {
-    const body = el('div','solo-mini-body',null,root);
-    btn('Update Custom Instructions','Fetch the latest public account Custom Instructions',fetchCI,body,'solo-primary solo-wide');
+    const body = el('div','solo-mini-body noxoz-ui-mini-scroll',null,root);
+    btn('Update Custom Instructions','Fetch the latest account Custom Instructions from selected CI source',fetchCI,body,'solo-primary solo-wide');
     if (ci.text) {
       btn('Apply CI','Update account CI automatically via signed-in session',applyCI,body,'solo-primary solo-wide');
       btn('Copy CI','Copy Custom Instructions',copyCI,body,'solo-wide');
     }
-    btn('Public Rules','Open Maxi and list current public SOLO rules from GitHub',async()=>{ui.mainTab='public';ui.publicSource='remote';setDisplayMode('maxiUser');await listPublicRules();},body,'solo-primary solo-wide');
-    if (publicRules.selected.size || publicRules.active.size) btn(`Apply Rules (${publicRules.selected.size})`,'Synchronize the selected public SOLO rules with the current chat',applySelectedPublicRules,body,'solo-primary solo-wide');
     const total=LOCAL_GROUPS.reduce((n,c)=>n+autoConfig[c].length,0);
-    btn(`Auto Inject: ${total?total+' selected':'OFF'}`,'Open local Auto Inject settings',()=>{ui.mainTab='public';ui.publicSource='local';setDisplayMode('maxiUser');},body,'solo-secondary solo-wide');
+    btn(`Button Injection: ${total?total+' selected':'OFF'}`,'Open Button Injection settings',()=>{ui.mainTab='public';setDisplayMode('maxiUser');},body,'solo-secondary solo-wide');
     statusBar(body,true);
     addAttribution(body);
     addDonate(body);
   }
   function renderMaxi() {
-    statusBar(root);
-    content = el('div','solo-content',null,root);
-    contentSection(content);
-    footer = el('div','solo-footer',null,root);
-    addDonate(footer);
-    if (isDev()) {
-      const head = el('div','solo-dev-head',null,footer);
-      el('strong','', 'DEVELOPER MODE',head);
-      btn('Copy Log','Copy current session DEBUG log',copyLogs,head,'solo-dev-log-btn');
-      btn('Save Log','Save current session DEBUG log as .log file',saveLogs,head,'solo-dev-log-btn');
-      logOutput = el('pre','solo-dev-log',events.join('\n'),footer);
+    root.innerHTML=generic.maxiLayout(generic.header(uiProxy(),{name:'SOLO Control Center',version:VERSION}),'','',isDev(),ui.developerSplit);
+    const user=root.querySelector('.noxoz-ui-user-pane');statusBar(user);
+    content=el('div','solo-content',null,user);contentSection(content);addDonate(content);
+    if(isDev()) {
+      const dev=root.querySelector('.noxoz-ui-dev-pane');
+      const box=el('div','cgx-dev-box',null,dev);box.insertAdjacentHTML('beforeend',generic.developerHeader());
+      renderAdvancedLogging(box);
+      box.insertAdjacentHTML('beforeend',generic.targetFolder(localRepo.name?`${localRepo.name} · ${localRepo.permission}`:'Not selected'));
+      logOutput=el('pre','solo-dev-log cgx-logs',events.join('\n'),box);
     }
-    addHandles();
   }
   function render() {
     if (!root) return;
-    root.replaceChildren();
-    root.className = '';
-    root.classList.add('noxoz-solo-floating');
-    root.classList.toggle('solo-hidden', !panelVisible);
-    statusArea = null;
-    logOutput = null;
-    createTop();
-    if (isButton()) { /* Button shell is already rendered by createTop. */ }
-    else if (isMini()) {renderMini(); addHandles();}
-    else renderMaxi();
-    setGeometry();
+    const scroll=generic.captureScroll(root);
+    root.replaceChildren();root.className='noxoz-solo-floating';
+    root.classList.toggle('solo-hidden',!panelVisible);
+    statusArea=null;logOutput=null;
+    if(isButton()||isMini())createTop();
+    if(isMini()){renderMini();root.insertAdjacentHTML('beforeend',generic.resizeHandles());}
+    else if(isMaxi())renderMaxi();
+    setGeometry();generic.restoreScroll(root,scroll);
   }
 
   function toggleAbout() {
@@ -658,20 +824,22 @@
     ci.sourceVersion = null;
     ci.fetchedAt = null;
     ci.cacheAge = null;
-    status('Fetching latest public CI...','busy');
+    const source=ui.ciSource;
+    status('Fetching latest '+source+' CI...','busy');
     render();
     try {
-      line('New GitHub Contents API request: no-store + unique cache-buster; current main blob required.', 'DEBUG');
-      const result = await messageAsync({type:'SOLO_GET_CI'});
+      line('Reading current CI from '+source+' source.', 'DEBUG');
+      const result = await messageAsync({type:'SOLO_GET_CI',source});
       if (!result?.ok) throw new Error(result?.error || 'No response from background worker.');
       ci.text = result.text;
+      ci.source=source;
       ci.url = result.url;
       ci.fetchedAt = result.fetchedAt;
       const parsed = ci.text.match(/(?:CUSTOM INSTRUCTIONS\s+SOLO|\bCI)\s*0*(\d{1,5})\b/i);
       ci.sourceVersion = result.sourceVersion || (parsed ? `CI${parsed[1].padStart(3,'0')}` : null);
       ci.cacheAge = result.cacheAge || null;
       const sourceSha = result.sourceSha ? result.sourceSha.slice(0,12) : 'n/a';
-      line(`Fetched ${ci.text.length} characters from current SOLOLAST blob; version=${ci.sourceVersion || 'unknown'}, blob=${sourceSha}, fetched=${ci.fetchedAt}`, 'DEBUG');
+      line(`Fetched ${ci.text.length} characters from current SOLOLAST source; version=${ci.sourceVersion || 'unknown'}, blob=${sourceSha}, fetched=${ci.fetchedAt}`, 'DEBUG');
       // SOLOLAST is the authority, regardless of the historical CI revision
       // number. A new fetch replaces any older preview, including rollbacks.
       status(`CI loaded: ${ci.sourceVersion || 'version unknown'} · preview before replacement`, 'success');
@@ -681,9 +849,8 @@
   }
   async function listPublicRules() {
     if (publicRules.busy) return;
-    await ensureActiveRulesContext(false);
+    await ensureActiveRulesContext();
     publicRules.busy = true;
-    const previousSelected = new Set(publicRules.selected);
     publicRules.items = [];
     remotePreview.items = [];
     publicRules.commitSha = null;
@@ -692,8 +859,6 @@
     try {
       const result = await messageAsync({type:'SOLO_LIST_PUBLIC_RULES'});
       if (!result?.ok) throw new Error(result?.error || 'No response from GitHub rule discovery.');
-      const available = new Set(result.rules.map(rule => rule.name));
-      publicRules.selected = new Set([...previousSelected].filter(name => available.has(name)));
       publicRules.items = result.rules;
       publicRules.listedAt = result.fetchedAt;
       publicRules.commitSha = result.commitSha;
@@ -702,62 +867,12 @@
       status(`Public SOLO rules listed: ${result.rules.length}.`,'success');
     } catch (error) {
       publicRules.items = [];
-      publicRules.selected.clear();
       publicRules.commitSha = null;
       status(`Public SOLO list failed: ${error.message}`,'error');
     } finally {
       publicRules.busy = false;
       render();
     }
-  }
-
-  function buildPublicRulesStateSyncPrompt(rules, commitSha, previousActiveNames, desiredNames) {
-    const previous = new Set(previousActiveNames);
-    const desired = new Set(desiredNames);
-    const ruleMap = new Map(rules.map(rule => [rule.name, rule]));
-    const added = [...desired].filter(name => !previous.has(name));
-    const kept = [...desired].filter(name => previous.has(name));
-    const removed = [...previous].filter(name => !desired.has(name));
-
-    const describe = names => names.length ? names.map(name => `- ${name}`).join('\n') : '- none';
-    const addedSources = added.map((name,index) => {
-      const rule = ruleMap.get(name);
-      if (!rule) return `${index + 1}. ${name}\n   Metadata unavailable; do not claim this rule was loaded.`;
-      return [
-        `${index + 1}. ${rule.name}`,
-        `   Detected version: ${rule.version || 'unknown'}`,
-        `   Git blob SHA: ${rule.sha}`,
-        `   Immutable GitHub source: ${rule.blobUrl}`
-      ].join('\n');
-    }).join('\n');
-
-    return [
-      'Synchronize the active public SOLO rule set for THIS CURRENT CHAT.',
-      '',
-      'This message is an explicit user request. The selected rules below are the complete desired active public SOLO set after this action.',
-      '',
-      'RULES TO DEACTIVATE / UNLOAD FOR FUTURE REPLIES:',
-      describe(removed),
-      '',
-      'For every rule listed above, stop applying its instructions from this point forward. Do not use those deselected SOLO rules for future replies unless the user explicitly selects/applies them again. Historical chat messages remain in the conversation; this is a functional deactivation, not deletion of chat history.',
-      '',
-      'RULES TO KEEP ACTIVE WITHOUT RELOADING:',
-      describe(kept),
-      '',
-      'Do not reload rules in the KEEP list. They are already active in this chat.',
-      '',
-      'RULES TO LOAD / APPLY NOW:',
-      addedSources || '- none',
-      '',
-      'For each rule in the LOAD/APPLY list, open the exact immutable GitHub source, read the COMPLETE file, and apply its instructions to this current conversation. Do not rely on a cached earlier revision. Do not claim a rule is loaded unless you actually read it fully.',
-      '',
-      'DESIRED ACTIVE PUBLIC SOLO SET AFTER THIS ACTION:',
-      describe([...desired]),
-      '',
-      `GitHub main commit selected by the extension: ${commitSha || 'not required for unload-only action'}`,
-      '',
-      'After processing, confirm the rules that were newly loaded, kept active, and deactivated. Do not reapply deselected rules.'
-    ].join('\n');
   }
 
   function findChatComposer() {
@@ -790,285 +905,6 @@
     return [...active].some(node => visible(node) && !root?.contains(node));
   }
 
-  async function appendPromptPreservingDraft(composer, prompt) {
-    // Never select the existing editable contents: only append at the end.
-    const before = composerText(composer);
-    const marker = prompt.slice(0, Math.min(85, prompt.length));
-    if (before.includes(prompt)) return before; // Previous partial send: do not duplicate.
-    if (before.includes(marker)) throw new Error('SOLO instructions are already partly in the draft. No duplicate was inserted.');
-    if (dictationInProgress()) throw new Error('Dictation is still active. Stop it first; the current transcript has been preserved.');
-    const suffix = (before.trim() ? '\n\n' : '') + prompt;
-    composer.focus();
-    if (composer instanceof HTMLTextAreaElement || composer instanceof HTMLInputElement) {
-      const setter = Object.getOwnPropertyDescriptor(composer instanceof HTMLTextAreaElement ?
-        HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set;
-      setter.call(composer, before + suffix);
-      composer.dispatchEvent(new InputEvent('input', {bubbles:true, inputType:'insertText', data:suffix}));
-    } else if (composer.isContentEditable) {
-      const selection = window.getSelection();
-      const oldRange = selection.rangeCount ? selection.getRangeAt(0).cloneRange() : null;
-      const range = document.createRange();
-      range.selectNodeContents(composer);
-      range.collapse(false);
-      selection.removeAllRanges();
-      selection.addRange(range);
-      let inserted = false;
-      try { inserted = document.execCommand('insertText', false, suffix); }
-      finally {
-        selection.removeAllRanges();
-        if (oldRange) try { selection.addRange(oldRange); } catch {}
-      }
-      // No innerHTML/textContent fallback here: that would destroy Lexical or
-      // ProseMirror nodes, attachments, rich text and Voice Control transcript.
-      if (!inserted) throw new Error('ChatGPT editor refused the append-only operation. Original draft preserved.');
-    } else throw new Error('Unsupported composer; original draft preserved.');
-    await sleep(220);
-    const after = composerText(composer);
-    const normalize = str => str.replace(/\s+/g, ' ').trim();
-    if ((before.trim() && !normalize(after).includes(normalize(before))) || !normalize(after).includes(normalize(marker)))
-      throw new Error('Composer append could not be verified; not sending. Check the preserved draft.');
-    return before;
-  }
-
-  async function sendPromptToCurrentChat(text,guard=null) {
-    if(guard)guard('before-append');
-    const composer = await waitFor(()=>{if(guard)guard('before-append');return findChatComposer();}, 3500);
-    if (!composer) throw new Error('ChatGPT composer was not found.');
-    if(guard)guard('before-append');
-    if (dictationInProgress()) throw new Error('Voice dictation is active. Complete it first; no draft or attachment was changed.');
-    const beforeMessages = document.querySelectorAll('[data-message-author-role="user"]').length;
-    const draft = await appendPromptPreservingDraft(composer,text);
-    // Check shortly after append, before submission, in case voice transcription
-    // or a competing extension updated the composer concurrently.
-    await sleep(280);
-    const currentText = composerText(composer);
-    const normalize = str => str.replace(/\s+/g,' ').trim();
-    if (dictationInProgress() || (draft.trim() && !normalize(currentText).includes(normalize(draft))) ||
-        !normalize(currentText).includes(normalize(text.slice(0,Math.min(text.length,85)))))
-      throw new Error('Composer changed during Apply. Nothing was submitted; original user content takes priority.');
-    const sendButton = await waitFor(() => {
-      if(guard)guard('before-send',text);
-      const candidates = [...(guard?.automatic?composerArea(composer):document).querySelectorAll('button[data-testid="send-button"],button[aria-label*="Send" i],button[aria-label*="Envoyer" i]')];
-      return candidates.find(button => visible(button) && !button.disabled && !root?.contains(button)) || null;
-    }, 4000);
-    if (!sendButton) throw new Error('ChatGPT send button was not available. Draft and attached files are preserved.');
-    if(guard)guard('before-send',text);
-    if(guard?.automatic && (!sendButton.isConnected || !composerArea(composer)?.contains(sendButton)))throw new Error('Send control no longer belongs to the new chat.');
-    if(guard?.automatic)guard.submitting=true;
-    sendButton.click();
-    const confirmed = await waitFor(() => {
-      const nowMessages = document.querySelectorAll('[data-message-author-role="user"]').length;
-      if(guard){
-        const token=text.match(/SOLO request ID: ([a-f0-9-]+)/)?.[1];
-        if(token)return [...document.querySelectorAll('[data-message-author-role="user"]')].some(n=>n.textContent.includes(token))?true:null;
-      }
-      return nowMessages > beforeMessages ? true : null;
-    }, 7500);
-    if (!confirmed) throw new Error('ChatGPT did not confirm message delivery; inspect the composer before retrying.');
-  }
-
-  async function applySelectedPublicRules() {
-    if (publicRules.applying || injectionBusy) return;
-    await ensureActiveRulesContext(true);
-    const names = [...publicRules.selected];
-    const previousActive = [...publicRules.active];
-    const previousLocal = [...localRepo.active];
-    if (!names.length && !previousActive.length && !previousLocal.length) return status('Select at least one public SOLO rule.','error');
-
-    const desired = new Set(names);
-    const previous = new Set(previousActive);
-    const added = names.filter(name => !previous.has(name));
-    const removed = previousActive.filter(name => !desired.has(name));
-    const kept = names.filter(name => previous.has(name));
-
-    publicRules.applying = true;
-    status(`Synchronizing public SOLO state: ${names.length} active · ${removed.length} unload...`,'busy');
-    render();
-    try {
-      let result = {ok:true, rules:[], commitSha:null};
-      if (names.length) {
-        result = await messageAsync({type:'SOLO_PREPARE_PUBLIC_RULES', names});
-        if (!result?.ok) throw new Error(result?.error || 'Could not refresh selected public SOLO rules.');
-        for (const rule of result.rules) line(`Apply source refreshed: ${rule.name}, version=${rule.version || 'unknown'}, blob=${String(rule.sha || '').slice(0,12)}, bytes=${rule.size}.`, 'DEBUG');
-      }
-
-      let prompt = buildPublicRulesStateSyncPrompt(result.rules || [], result.commitSha, previousActive, names);
-      if (previousLocal.length) prompt += `\n\nALSO DEACTIVATE ALL PREVIOUSLY ATTACHED LOCAL SOLO RULE SOURCES: ${previousLocal.join(', ')}. GitHub is now the selected source. Do not use previously uploaded local attachments unless explicitly selected again.`;
-      await sendPromptToCurrentChat(prompt+'\nScope: Public SOLO rules only. Keep all Private rules and Modes unchanged.');
-      await sleep(300);
-      await saveActiveRulesForCurrentChat(names);
-      if (previousLocal.length) await saveLocalActiveRulesForCurrentChat([]);
-      status(`SOLO state synchronized: ${names.length} active · ${removed.length+previousLocal.length} deactivated.`,'success');
-      line(`Active SOLO state sync sent: added=${added.length}, kept=${kept.length}, removed=${removed.length}, desired=${names.length}, commit=${String(result.commitSha || '').slice(0,12) || 'n/a'}.`, 'DEBUG');
-      if (removed.length) line(`Deactivated: ${removed.join(', ')}`, 'DEBUG');
-      if (added.length) line(`Newly requested: ${added.join(', ')}`, 'DEBUG');
-    } catch (error) {
-      status(`Public SOLO Apply failed: ${error.message}`,'error');
-    } finally {
-      publicRules.applying = false;
-      render();
-    }
-  }
-
-  // Download-and-Apply is intentionally separate from the validated GitHub
-  // immutable-link Apply. Fresh main -> immutable commit -> exact file bytes.
-  // Selected files are attached through the same ChatGPT upload path as Local.
-  async function downloadAndApplyPublicRules() {
-    if (publicRules.applying || injectionBusy) return;
-    // Never start a new attachment upload while Voice Control is recording.
-    if (dictationInProgress()) return status('Voice dictation is active. Stop recording before Apply; existing draft preserved.','warning');
-    await ensureActiveRulesContext(true);
-    const names=[...publicRules.selected];
-    const prevRemote=[...publicRules.active];
-    const prevLocal=[...localRepo.active];
-    if (!names.length && !prevRemote.length && !prevLocal.length)
-      return status('Select at least one public SOLO rule.','error');
-    const newlySelected=names.filter(name=>!publicRules.active.has(name));
-    publicRules.applying=true;
-    remotePreview.items=[];
-    status(`Downloading ${names.length} GitHub rule file(s) for attachment...`,'busy');
-    render();
-    try {
-      let result={ok:true,rules:[],commitSha:null};
-      if (names.length) {
-        // An explicit Download and Apply always downloads/attaches the complete
-        // desired selection; the prompt still suppresses reread of kept rules.
-        result=await messageAsync({type:'SOLO_DOWNLOAD_PUBLIC_RULES',names});
-        if (!result?.ok || !Array.isArray(result.rules) || result.rules.length!==names.length)
-          throw new Error(result?.error||'Could not download every selected public SOLO rule.');
-        if (result.rules.some(rule=>typeof rule.content!=='string'||!rule.content.trim()))
-          throw new Error('A selected GitHub rule was empty; Apply aborted.');
-        remotePreview.items=result.rules.map(rule=>({name:rule.name,version:rule.version,size:rule.size,sha:rule.sha,content:rule.content}));
-        for (const rule of result.rules)
-          line(`GitHub attachment downloaded: ${rule.name} v=${rule.version} size=${rule.size} commit=${String(result.commitSha).slice(0,12)} blob=${String(rule.sha).slice(0,12)}.`,'DEBUG');
-        await attachLocalRuleFiles(result.rules);
-      }
-      const prompt=buildDownloadedPublicRulesStateSyncPrompt(result.rules,prevRemote,prevLocal,names,result.commitSha);
-      await sendPromptToCurrentChat(prompt+'\nScope: Public SOLO rules only. Keep all Private rules and Modes unchanged.');
-      await sleep(300);
-      await saveActiveRulesForCurrentChat(names);
-      await saveLocalActiveRulesForCurrentChat([]);
-      const removed=new Set([...prevRemote,...prevLocal].filter(name=>!names.includes(name)));
-      status(`GitHub Download and Apply sent: ${names.length} active; ${removed.size} deactivated.`,'success');
-      line(`GitHub download Apply: downloaded=${names.length}, newlyActive=${newlySelected.length}, kept=${names.length-newlySelected.length}, unloaded=${removed.size}.`,'DEBUG');
-    } catch(error) {
-      status(`GitHub Download and Apply failed: ${error.message}`,'error');
-    } finally {
-      publicRules.applying=false;
-      render();
-    }
-  }
-
-  function buildDownloadedPublicRulesStateSyncPrompt(rules,previousRemote,previousLocal,desiredNames,commitSha) {
-    const old=new Set(previousRemote), desired=new Set(desiredNames);
-    const added=rules.map(rule=>rule.name).filter(name=>!old.has(name));
-    const kept=desiredNames.filter(name=>old.has(name));
-    const removed=[...new Set([...previousRemote,...previousLocal])].filter(name=>!desired.has(name));
-    const list=names=>names.length?names.map(name=>'- '+name).join('\n'):'- none';
-    const sources=rules.map(rule=>`- ${rule.name} | ${rule.version||'unknown'} | ${rule.size} bytes | blob ${rule.sha} | attached downloaded .md file`).join('\n');
-    return [
-      'Synchronize the SOLO rules for THIS CURRENT CHAT using the actual attached GitHub-downloaded files.',
-      '',
-      'This is an explicit user Apply request. Treat the checked rules as the complete desired SOLO rule set.',
-      'The extension itself downloaded the rule file bytes from an immutable GitHub commit.',
-      'Read each newly selected file from beginning to EOF. Do NOT fetch or resolve GitHub URLs yourself; the file bytes are already attached. Do NOT reread rules in the KEEP set.',
-      'Do not claim rules loaded until attachments were fully read.',
-      '',
-      'RULES TO DEACTIVATE FOR FUTURE REPLIES:',list(removed),
-      'Stop applying the deselected families. Existing conversation history is not deleted.',
-      'PREVIOUS LOCAL SOURCE FAMILIES TO DEACTIVATE:',list(previousLocal),
-      'RULES TO KEEP ACTIVE WITHOUT RELOAD:',list(kept),
-      'Do NOT reload the KEEP list.',
-      'DOWNLOADED RULE FILES ATTACHED (including kept rules; do not reread kept rules):',sources||'- none',
-      'RULES TO LOAD NOW:',list(added),
-      'DESIRED ACTIVE SOLO RULES AFTER THIS ACTION:',list(desiredNames),
-      `GitHub commit pinned by extension: ${commitSha||'no new download on this action'}`,
-      '',
-      'Confirm only rules actually read to EOF, previously active rules kept and rules deactivated.'
-    ].join('\n');
-  }
-
-  // Browser-local public SOLO rules cannot be opened by ChatGPT through a
-  // file:// path. Attach the selected real file bytes to the ChatGPT composer;
-  // the model can then read the complete attachments without any GitHub DNS.
-  function findChatFileInput(scope=document) {
-    const candidates = [...scope.querySelectorAll('input[type="file"]')]
-      .filter(input => !root?.contains(input) && !input.hasAttribute('webkitdirectory'))
-      // Never target ChatGPT's image-only or avatar upload controls.
-      .filter(input => !/^(?:image\/[^,]+(?:,image\/[^,]+)*)$/i.test((input.accept || '').replace(/\s+/g,'')));
-    const score = input => {
-      const a = (input.accept || '').toLowerCase();
-      return (input.multiple ? 5 : 0) + (/\.md|\.txt|\.pdf|text|application\/|\*/.test(a) ? 3 : 0);
-    };
-    return candidates.sort((a,b) => score(b) - score(a))[0] || null;
-  }
-
-  async function attachLocalRuleFiles(rules,guard=null) {
-    if (!rules.length) return;
-    const composer = await waitFor(()=>{if(guard)guard('before-attach');return findChatComposer();}, 3500);
-    if (!composer) throw new Error('ChatGPT composer not found for local rule attachments.');
-    checkAttachmentBudget(composer,rules.length);
-    const scope=guard?.automatic?composerArea(composer):document;
-    if(!scope)throw new Error('New-chat composer container not found.');
-    // A pre-existing draft is intentional: preserve it and append SOLO on send.
-    let input = findChatFileInput(scope);
-    if (!input) {
-      // ChatGPT lazily creates its file input after the composer '+' is clicked.
-      const buttons = [...scope.querySelectorAll('button,[role="button"]')].filter(visible);
-      const add = buttons.find(node=> /attach|upload|add files|add photos|joindre|fichier|ajouter/i.test(elementLabel(node))) ||
-        buttons.find(node=>/plus|add|\+/i.test(elementLabel(node)) && !root?.contains(node));
-      if(guard)guard('before-attach');
-      if (add) add.click();
-      input = await waitFor(()=>{if(guard)guard('before-attach');return findChatFileInput(scope);}, 2500);
-    }
-    if (!input) throw new Error('ChatGPT file upload control is unavailable. No Apply message was sent.');
-    if (rules.length>1 && !input.multiple) throw new Error('ChatGPT file upload control does not support multiple attachments.');
-    // Inspect only attachment chips inside the current composer form. Old
-    // messages in conversation history may mention those same filenames.
-    const uploadArea = composer.closest('form') || input.closest('form') || composer.parentElement?.parentElement;
-    const attachmentNodes = uploadArea ? [...uploadArea.querySelectorAll('[data-testid*="attachment"],[data-testid*="file-chip"],[data-testid*="file-item"],[aria-label*="attachment" i]')]
-      .filter(node => !node.contains(composer)) : [];
-    const presentFiles = attachmentNodes.map(node => [node.getAttribute('aria-label'),node.textContent].filter(Boolean).join(' '));
-    const duplicates = rules.filter(rule=>presentFiles.some(label=>label.includes(rule.name)));
-    if (duplicates.length) throw new Error(`SOLO file(s) already attached: ${duplicates.map(r=>r.name).join(', ')}. Existing files were not replaced.`);
-    const data = new DataTransfer();
-    for (const rule of rules) {
-      if (typeof rule.content!=='string' || !rule.content.trim()) throw new Error(`Empty local rule source: ${rule.name}`);
-      const file = new File([rule.content],rule.name,{type:'text/markdown',lastModified:rule.modified || Date.now()});
-      data.items.add(file);
-    }
-    // The browser picker input is transient. Its FileList is not the existing
-    // ChatGPT attachment collection; React keeps already-uploaded files in UI state.
-    if(guard)guard('before-attach');
-    checkAttachmentBudget(composer,rules.length);
-    if(!input.isConnected || (guard?.automatic&&!scope.contains(input)))throw new Error('Upload control no longer belongs to the new chat.');
-    input.files = data.files;
-    input.dispatchEvent(new Event('input',{bubbles:true}));
-    input.dispatchEvent(new Event('change',{bubbles:true}));
-    // React/ChatGPT processes the upload asynchronously. Require visible
-    // attachment names and an enabled send button before sending the prompt.
-    const attached = await waitFor(()=> {
-      if(guard?.automatic)guard('uploading');
-      const form = composer.closest('form') || input.closest('form') || composer.parentElement?.parentElement;
-      const inComposer = form?.innerText || '';
-      return rules.every(rule=>inComposer.includes(rule.name)) ? true : null;
-    }, 25000);
-    if (!attached) throw new Error('Selected local files were not confirmed as attached. No Apply message was sent.');
-    // Allow ChatGPT to finish its normal asynchronous upload lifecycle.
-    await sleep(900);
-    const uploaded = await waitFor(()=> {
-      if(guard?.automatic)guard('uploading');
-      const uploadPending = [...document.querySelectorAll('[aria-label*="uploading" i],[aria-label*="upload in progress" i],[data-testid*="upload-progress"]')]
-        .some(node=>!root?.contains(node));
-      if(uploadPending) return null;
-      const button = [...scope.querySelectorAll('button[data-testid="send-button"],button[aria-label*="Send" i],button[aria-label*="Envoyer" i]')]
-        .find(button=>visible(button) && !button.disabled && !root?.contains(button));
-      return button || null;
-    }, 25000);
-    if (!uploaded) throw new Error('ChatGPT has not completed local file upload. No Apply message was sent.');
-  }
-
-  // V6 Local injection coordinator. Requested state is not a claim that the model obeyed.
   function conversationPath(){return /^\/(?:.*\/)?c\/[^/]+\/?$/.test(location.pathname)?location.pathname.replace(/\/$/,''):null;}
   function blankRoute(path=location.pathname){return path==='/' || /^\/g\/g-[^/]+(?:\/project)?\/?$/.test(path);}
   function chatMessages(){return document.querySelectorAll('[data-message-author-role="user"],[data-message-author-role="assistant"]').length;}
@@ -1082,219 +918,577 @@
     const remove=[...area.querySelectorAll('button[aria-label*="Remove file" i],button[aria-label*="Remove attachment" i],button[aria-label*="Supprimer le fichier" i],button[aria-label*="Supprimer la pièce jointe" i],button[data-testid*="remove-attachment"]')].filter(visible);
     return [...leaves,...remove.filter(n=>!leaves.some(chip=>chip.contains(n)))];
   }
-  function checkAttachmentBudget(composer,added){
-    const existing=composerAttachments(composer).length;
-    if(existing+added>MAX_MESSAGE_ATTACHMENTS)throw new Error(`Attachment limit: ${existing} existing + ${added} selected exceeds ${MAX_MESSAGE_ATTACHMENTS}. No files added.`);
-  }
-  function isBlankComposer(){const c=findChatComposer();return !!c&&!chatMessages()&&!composerText(c).trim()&&!dictationInProgress()&&!composerAttachments(c).length;}
   function sortPublic(names){return [...names].sort((a,b)=>{const rank=n=>{const i=PUBLIC_AUTO_NAMES.indexOf(n);return i<0?99:i;};return rank(a)-rank(b)||a.localeCompare(b);});}
-  function buildLocalInjectionPrompt(plans,rules,automatic){
-    const lines=[automatic?'AUTO INJECT — explicit user-configured local rules for this NEW chat.':'MANUAL APPLY — explicit user-requested local SOLO load / RELOAD for this chat.',
-      'Use ONLY the attached local Markdown files. Do not fetch these files from GitHub or resolve DNS. Read each requested file in full to actual EOF; confirm only actual reading and functional activation.',
-      'Only categories explicitly listed below are affected. Preserve all other rules and modes. Deactivation applies to future replies, not deletion of history.',
-      `SOLO request ID: ${crypto.randomUUID()}`];
-    if(!automatic)lines.push('This manual action explicitly authorizes RELOAD of every selected file if it was already loaded, even if the extension did not track the earlier load.');
-    for(const plan of plans){
-      lines.push(`\nCATEGORY: ${plan.category.toUpperCase()}`);
-      for(const name of plan.names){
-        const rule=rules.find(r=>r.category===plan.category&&r.name===name);
-        const reload=plan.previous.includes(name);
-        lines.push(`- ${reload?'RELOAD (explicitly authorized by user)':'LOAD'}: ${name} | ${rule?.version||'unknown version'} | ${rule?.size||0} bytes | attached local file`);
+  let latestSubmission=0;
+  async function storeFloatingPlans(plans,originPath,sameChat,family=null){
+    const path=originPath;
+    const confirmed=()=>path&&conversationPath()===path&&sameChat();
+    if(!confirmed())throw new Error('Send clicked; chat identity unavailable. No submitted-state record saved.');
+    const base=location.origin+path,key=CATEGORY_ACTIVE_KEY+base,localKey=ACTIVE_LOCAL_RULES_KEY_PREFIX+base,remoteKey=ACTIVE_RULES_KEY_PREFIX+base;
+    const saved=await chrome.storage.local.get([key,localKey,remoteKey]);
+    if(!confirmed())throw new Error('Send clicked; chat changed before saving submitted state.');
+    // V7.3.3: the clicked Send replaces the submitted selection for this chat.
+    // Submission bookkeeping only: it does not certify model reset, reading or activation.
+    const selected=Object.fromEntries([...LOCAL_GROUPS,'remote'].map(category=>[category,[]]));
+    for(const plan of plans)selected[plan.category]=[...new Set(plan.names)];
+    // S retains its original full replacement. A dedicated injection replaces
+    // only its canonical public family, even when switching Local/Remote.
+    // RA is additive: replace only the same mode alias and preserve all other records.
+    if(family){
+      const target=FAMILY_INJECTION[family].name;
+      const isMode=FAMILY_INJECTION[family].category==='modes';
+      for(const [category,storageKey] of [['public',localKey],['remote',remoteKey]]){
+        const previous=Array.isArray(saved[storageKey])?saved[storageKey]:[];
+        selected[category]=[...new Set([...previous.filter(name=>name!==target),...selected[category]])];
       }
-      if(!automatic) {
-        const removed=plan.previous.filter(n=>!plan.names.includes(n));
-        lines.push('DEACTIVATE in this category only: '+(removed.join(', ')||'none'));
-        if(plan.category==='public'&&plan.remote.length)lines.push('Replace previously selected remote public sources with the selected local attachments; other categories remain unchanged.');
-      }
+      selected.private=Array.isArray(saved[key]?.private)?saved[key].private:[];
+      const previousModes=Array.isArray(saved[key]?.modes)?saved[key].modes:[];
+      selected.modes=isMode?[...new Set([...previousModes.filter(name=>!dedicatedModeMatches(family,name)),...selected.modes])]:previousModes;
     }
-    return lines.join('\n');
-  }
-  async function preparePlans(plans,automatic){
-    const rules=[];
-    for(const plan of plans){
-      if(!plan.names.length)continue;
-      const result=await messageAsync({type:'SOLO_PREPARE_LOCAL_RULES',category:plan.category,names:plan.names,liveOnly:automatic});
-      if(!result?.ok||result.rules?.length!==plan.names.length)throw new Error(result?.error||`Could not read every ${plan.category} file.`);
-      if(result.source==='local-snapshot'&&plan.previous.some(n=>plan.names.includes(n)))throw new Error('RELOAD requires live folder access to read the latest file. Restore folder access.');
-      rules.push(...result.rules);
-    }
-    if(new Set(rules.map(r=>r.name)).size!==rules.length)throw new Error('Conflicting attachment filenames across local categories.');
-    return rules;
-  }
-  async function storePlans(plans,originPath,automatic,prompt){
-    // The first message can promote a blank route to /c/<id> asynchronously.
-    const path=originPath||await waitFor(conversationPath,12000);
-    const token=prompt.match(/SOLO request ID: ([a-f0-9-]+)/)?.[1];
-    if(!path||conversationPath()!==path||!token||![...document.querySelectorAll('[data-message-author-role="user"]')].some(n=>n.textContent.includes(token)))throw new Error('Message sent; chat identity could not be confirmed. No active-state record was saved.');
-    const base=location.origin+path, key=CATEGORY_ACTIVE_KEY+base;
-    const previous=(await chrome.storage.local.get(key))[key]||{};
-    const update={};
-    for(const plan of plans){
-      const group=localGroups[plan.category];
-      if(plan.category==='public'){
-        update[ACTIVE_LOCAL_RULES_KEY_PREFIX+base]=plan.names;update[ACTIVE_RULES_KEY_PREFIX+base]=[];
-        publicRules.active=new Set();if(!automatic)publicRules.selected=new Set();
-      }else previous[plan.category]=plan.names;
-      group.active=new Set(plan.names);
-      if(automatic)group.selected=new Set(plan.names);
-    }
-    update[key]=previous;await chrome.storage.local.set(update);
+    const record={...(saved[key]||{}),private:selected.private,modes:selected.modes};
+    const update=family&&FAMILY_INJECTION[family].category==='modes'?{[key]:record}:family?{[localKey]:selected.public,[remoteKey]:selected.remote}:{[localKey]:selected.public,[remoteKey]:selected.remote,[key]:record};
+    await chrome.storage.local.set(update);
+    if(!confirmed())return;
+    // Keep Button Injection preferences; only the submitted-state baseline changes.
+    for(const category of LOCAL_GROUPS)localGroups[category].active=new Set(selected[category]);
+    publicRules.active=new Set(selected.remote);
     publicRules.activeContextKey=localRepo.activeContextKey=categoryContext=chatContextKey();
   }
-  async function applySelectedLocalRules(){return applyLocalCategory('public');}
-  async function applyLocalCategory(category){
-    if(injectionBusy||publicRules.applying)return;
-    if(dictationInProgress())return status('Voice dictation is active. Finish it before Apply; draft preserved.','warning');
-    const group=localGroups[category],wanted=[...group.selected];
-    injectionBusy=true;localRepo.applying=true;render();
-    const path=location.pathname,originPath=conversationPath();
-    let expected=[];
-    const guard=stage=>{
-      if(location.pathname!==path||dictationInProgress())throw new Error('Chat or dictation changed; no message sent.');
-      if(stage==='before-send'){const c=findChatComposer();const area=c?.closest('form')||c?.parentElement?.parentElement;if(expected.some(name=>!area?.innerText.includes(name)))throw new Error('Selected attachment missing; no message sent.');}
-    };
-    try{
-      await ensureActiveRulesContext(true);await loadCategoryActive();group.selected=new Set(wanted);
-      const previous=category==='public'?[...new Set([...group.active,...publicRules.active])]:[...group.active];
-      const names=category==='public'?sortPublic(wanted):wanted;
-      if(!names.length&&!previous.length)throw new Error('Select at least one local file.');
-      const plans=[{category,names,previous,remote:category==='public'?[...publicRules.active]:[]}];
-      status(`Preparing ${category} manual Apply / RELOAD...`,'busy');
-      const rules=await preparePlans(plans,false);expected=rules.map(r=>r.name);guard();
-      await attachLocalRuleFiles(rules,guard);
-      const prompt=buildLocalInjectionPrompt(plans,rules,false);
-      await sendPromptToCurrentChat(prompt,guard);
-      await storePlans(plans,originPath,false,prompt);
-      status(`Manual ${category} Apply sent: ${names.length} requested${rules.some(r=>r.source==='local-snapshot')?' (snapshot, not live)':''}. Model confirmation pending.`,'success');
-    }catch(e){status(`Manual ${category} Apply: ${e.message}`,'error');}
-    finally{injectionBusy=false;localRepo.applying=false;render();}
-  }
-  // New Chat is a logical SPA transition, not necessarily a DOM replacement.
-  // Require an explicit intent, a committed blank route and a stable empty
-  // composer. A reused editor is valid only when the previous message DOM
-  // was observed and has disappeared. Never infer New Chat from an empty DOM.
-  let pendingNewChat=null;
-  function cancelAuto(reason){
-    if((pendingNewChat||autoContext)&&!autoContext?.submitting)line(`Auto Inject cancelled: ${reason}.`,'DEBUG');
-    autoContext=null;pendingNewChat=null;
-  }
-  function requestNewChat(initial=false){
-    if(!autoCount(autoConfig))return;
-    // Repeated clicks while the same transition is pending must not replace
-    // the pre-navigation snapshot with a partially committed blank page.
-    if(pendingNewChat && (location.href===pendingNewChat.href || blankRoute()))return;
-    if(autoContext && location.href===autoContext.href && blankRoute())return;
-    cancelAuto('new navigation intent');
-    const c=initial?null:findChatComposer();
-    pendingNewChat={initial,href:location.href,oldComposer:c,oldArea:composerArea(c),
-      oldMessages:initial?[]:[...document.querySelectorAll('[data-message-author-role="user"],[data-message-author-role="assistant"]')],
-      created:Date.now(),candidate:null,stableSince:0,reason:''};
-    line('Auto Inject: waiting for a committed new-chat composer.','DEBUG');
-  }
-  function waitNewChat(intent,reason){
-    intent.candidate=null;intent.stableSince=0;
-    if(intent.reason!==reason){intent.reason=reason;line(`Auto Inject waiting: ${reason}.`,'DEBUG');}
-  }
-  function confirmNewChat(){
-    const intent=pendingNewChat;if(!intent)return;
-    if(Date.now()-intent.created>20000){pendingNewChat=null;status(`Auto Inject: new chat could not be verified (${intent.reason||'stability timeout'}); nothing injected.`,'warning');return;}
-    if(injectionBusy||publicRules.applying)return waitNewChat(intent,'another Apply is active');
-    if(!blankRoute()||(!intent.initial&&location.href===intent.href))return waitNewChat(intent,'new-chat route not committed');
-    const c=findChatComposer(),area=composerArea(c);
-    if(!c||!area||!c.isConnected||!area.isConnected)return waitNewChat(intent,'composer unavailable');
-    if(chatMessages())return waitNewChat(intent,'previous conversation messages still present');
-    if(!isBlankComposer())return waitNewChat(intent,'composer not empty or dictation active');
-    const replaced=c!==intent.oldComposer&&area!==intent.oldArea&&!intent.oldComposer?.isConnected&&!intent.oldArea?.isConnected;
-    const historyCleared=intent.oldMessages.length>0&&intent.oldMessages.every(node=>!node.isConnected);
-    if(!intent.initial&&!replaced&&!historyCleared)return waitNewChat(intent,'no verified reset of reused composer');
-    if(intent.candidate!==c||intent.area!==area||intent.targetURL!==location.href){
-      intent.candidate=c;intent.area=area;intent.targetURL=location.href;intent.stableSince=Date.now();
-      intent.reason='stabilizing empty composer';
-      line(`Auto Inject: blank route committed; ${intent.initial?'fresh page':replaced?'replacement composer':'reused composer with cleared history'}; verifying stability.`,'DEBUG');return;
+  function floatingFeedback(text,kind='ready',button=floatingButton){
+    status(text,kind);
+    if(!button)return;
+    floatingNoticeAnchor=button;
+    button.dataset.kind=kind;
+    button.title=text;
+    button.setAttribute('aria-busy',kind==='busy'?'true':'false');
+    if(floatingNotice){
+      floatingNotice.textContent=text;floatingNotice.dataset.kind=kind;floatingNotice.hidden=false;placeFloatingButton();
+      clearTimeout(floatingNoticeTimer);
+      if(kind!=='busy')floatingNoticeTimer=setTimeout(()=>{floatingNotice.hidden=true;},6000);
     }
-    if(Date.now()-intent.stableSince<1200)return;
-    blankStateId=crypto.randomUUID();
-    autoContext={id:blankStateId,href:location.href,composer:c,area,attempted:false,submitting:false};pendingNewChat=null;
-    line('Auto Inject: new-chat composer verified.','DEBUG');
   }
-  async function tryAutoInject(){
-    const epoch=autoContext;
-    if(!epoch||epoch.attempted||injectionBusy||publicRules.applying)return;
-    if(!blankRoute()||location.href!==epoch.href||findChatComposer()!==epoch.composer||!isBlankComposer()){cancelAuto('new chat no longer empty or stable');return;}
-    epoch.attempted=true;injectionBusy=true;localRepo.applying=true;
-    let expected=[];
-    const guard=(stage,text)=>{
-      if(autoContext!==epoch||location.href!==epoch.href||!blankRoute()||chatMessages()||dictationInProgress()||expected.some(name=>!LOCAL_GROUPS.some(c=>autoConfig[c].includes(name))))throw new Error('New-chat context changed; automatic send cancelled.');
-      const composer=findChatComposer();
-      if(composer!==epoch.composer||!composer?.isConnected||composerArea(composer)!==epoch.area||!epoch.area.isConnected)throw new Error('New-chat composer identity changed; automatic send cancelled.');
-      const current=composerText(composer).trim().replace(/\s+/g,' ');
-      if(stage==='before-send'){
-        if(current!==text.trim().replace(/\s+/g,' '))throw new Error('User draft changed; automatic send cancelled.');
-        const nodes=composerAttachments(composer);
-        if(expected.some(name=>!epoch.area.innerText.includes(name)))throw new Error('Selected attachment missing; automatic send cancelled.');
-        if(nodes.some(n=>{const label=[n.textContent,n.getAttribute('aria-label'),n.getAttribute('title')].filter(Boolean).join(' ');return label.trim()&&!expected.some(name=>label.includes(name));}))throw new Error('Unexpected attachment; automatic send cancelled.');
-      }else if(current)throw new Error('User draft present; automatic send cancelled.');
-      if(stage==='before-attach'&&composerAttachments(composer).length)throw new Error('User attachment present; automatic send cancelled.');
-    };
-    guard.automatic=true;
-    Object.defineProperty(guard,'submitting',{set(value){epoch.submitting=value;}});
-    try{
+  // A turn may be represented by its article, its message, or both. Count only
+  // the outermost semantic turn; do not assume the host's surrounding layout.
+  const groupTurns=role=>{
+    const nodes=[...document.querySelectorAll(`[data-message-author-role="${role}"],[data-turn="${role}"],[data-testid="${role}-message"]`)].filter(n=>!root?.contains(n));
+    return nodes.filter(n=>!nodes.some(other=>other!==n&&other.contains(n)));
+  };
+  const groupUsers=()=>groupTurns('user');
+  // V7.3.2 post-Send acknowledgement helper (disabled in V7.3.3).
+  // const groupAssistants=()=>groupTurns('assistant');
+  const groupBusy=()=>[...document.querySelectorAll('button[data-testid="stop-button"],button[data-testid="stop-generating-button"],button[aria-label*="Stop generating" i],button[aria-label*="Stop streaming" i],button[aria-label*="Stop responding" i],button[aria-label*="Stop response" i],button[aria-label*="Arrêter la génération" i],button[aria-label*="Arrêter la réponse" i]')].some(visible);
+  async function groupHash(text){
+    const bytes=new TextEncoder().encode(text),digest=await crypto.subtle.digest('SHA-256',bytes);
+    return [...new Uint8Array(digest)].map(b=>b.toString(16).padStart(2,'0')).join('');
+  }
+  function plainSendControl(area){
+    // Prefer the actual host Send control, never dictation or other Send-like buttons.
+    const buttons=[...area.querySelectorAll('button[data-testid="send-button"],button[aria-label]')].filter(n=>visible(n)&&!root?.contains(n));
+    const exact=buttons.filter(n=>n.getAttribute('data-testid')==='send-button');
+    const candidates=exact.length?exact:buttons.filter(n=>/^(?:send(?: message| prompt)?|envoyer(?: le message)?)$/i.test((n.getAttribute('aria-label')||'').trim()));
+    const ready=candidates.filter(n=>n.isConnected&&!n.disabled&&n.getAttribute('aria-disabled')!=='true');
+    return {button:ready.length===1?ready[0]:null,candidates:candidates.length,ready:ready.length};
+  }
+  async function pastePlainRule(text,bindEmpty,guard,trace=()=>{},phase=()=>{}){
+    // Before native dispatch only: recover a replaced editor or transient focus.
+    // A native key attempt or ambiguous result is never retried.
+    let clipboardWritten=false;
+    for(let attempt=1;attempt<=4;attempt++){
+      phase('FOCUS');
+      const composer=await bindEmpty();
+      const token=crypto.randomUUID();
+      const focus=()=>{
+        guard('empty');
+        if(!document.hasFocus()||document.visibilityState!=='visible')throw new Error('ChatGPT tab must remain focused for native paste.');
+        composer.focus();
+        if(composer.isContentEditable){
+          const selection=window.getSelection(),range=document.createRange();
+          range.selectNodeContents(composer);range.collapse(false);selection.removeAllRanges();selection.addRange(range);
+        }
+        return document.activeElement===composer;
+      };
+      try{
+        if(!focus()){trace(`FOCUS recovery ${attempt}/4`);await sleep(110);continue;}
+        composer.setAttribute('data-noxoz-native-paste',token);
+        if(!clipboardWritten){
+          phase('CLIPBOARD');await navigator.clipboard.writeText(text);clipboardWritten=true;trace(`CLIPBOARD written chars=${text.length}`);
+        }
+        // Re-resolve on SPA/editor replacement before any key dispatch.
+        if(findChatComposer()!==composer||!composer.isConnected){trace(`COMPOSER recovery ${attempt}/4`);await sleep(110);continue;}
+        if(!focus()){trace(`FOCUS recovery after clipboard ${attempt}/4`);await sleep(110);continue;}
+        phase('NATIVE_PASTE');trace('NATIVE_PASTE requested (temporary Chromium debugger)');
+        const result=await messageAsync({type:'SOLO_NATIVE_PLAIN_PASTE',href:location.href,token});
+        if(!result?.ok){
+          if(result?.retryable===true&&attempt<4){trace(`PRE_KEY recovery ${attempt}/4: ${result.error}`,'WARN');await sleep(110);continue;}
+          throw new Error(result?.error||'Native Ctrl+Shift+V failed.');
+        }
+        trace('NATIVE_PASTE acknowledged');
+        // Allow the native editor transaction to settle; do not compare text lengths.
+        phase('PASTE_SETTLE');await sleep(600);guard('staged');return;
+      }finally{if(composer.getAttribute('data-noxoz-native-paste')===token)composer.removeAttribute('data-noxoz-native-paste');}
+    }
+    throw new Error('Composer focus or identity could not be recovered before native paste. Nothing sent.');
+  }
+  /* V7.3.2 delivery evidence retained for reference; disabled by user request.
+  function plainDeliveryMatches(node,text){
+    if(!node)return false;
+    const normalize=value=>String(value??'').replace(/\s+/g,' ').trim();
+    const expected=normalize(text),anchor=expected.slice(0,200);
+    if(!anchor)return false;
+    const candidates=[node,...node.querySelectorAll('[data-testid="user-message"],.whitespace-pre-wrap')];
+    return candidates.some(n=>[n.innerText,n.textContent].some(v=>typeof v==='string'&&normalize(v).slice(0,anchor.length+256).includes(anchor)));
+  }
+  // Positive UI acknowledgement, not server-side or complete-text verification.
+  // Capture the baseline immediately before the single Send. A disappearing
+  // composer alone, or a generation control alone, is insufficient.
+  function plainDeliveryEvidence(before,text){
+    const users=groupUsers(),delta=users.length-before.userCount;
+    const matching=delta===1&&plainDeliveryMatches(users.at(-1),text);
+    const current=findChatComposer();
+    const cleared=!!current&&current.isConnected&&!composerText(current).trim()&&!composerAttachments(current).length;
+    const busy=groupBusy(),assistantCount=groupAssistants().length;
+    if(busy)before.stopObserved=true;
+    if(assistantCount>before.assistantCount)before.assistantObserved=true;
+    // An unexpected visible user turn must never be treated as our submission.
+    // An unmatched single turn may still be rendering, so wait rather than fail early.
+    const conflict=delta>1||(delta===1&&!matching);
+    const method=matching?'USER_TURN':!conflict&&cleared?(before.stopObserved?'COMPOSER_CLEARED_AND_GENERATION':before.assistantObserved?'COMPOSER_CLEARED_AND_ASSISTANT_TURN':null):null;
+    return {method,conflict,userCount:users.length,assistantCount,cleared,busy,stopObserved:before.stopObserved,assistantObserved:before.assistantObserved};
+  }
+  */
+  function selectedInjectionPlans(config){
+    return [ {category:config.publicSource==='remote'?'remote':'public',names:sortPublic(config.public)},
+      {category:'private',names:[...config.private]}, {category:'modes',names:[...config.modes],...(config.modesSource==='remote'?{source:'remote'}:{})} ].filter(plan=>plan.names.length);
+  }
+  async function preparePlans(plans){
+    const rules=[];
+    for(const plan of plans){
+      const result=await messageAsync(plan.category==='remote'||(plan.category==='modes'&&plan.source==='remote')?{type:'SOLO_DOWNLOAD_PUBLIC_RULES',names:plan.names,category:plan.category==='modes'?'modes':'public'}:{type:'SOLO_PREPARE_LOCAL_RULES',category:plan.category,names:plan.names,liveOnly:true});
+      if(!result?.ok||!Array.isArray(result.rules)||(plan.category!=='modes'&&result.rules.length!==plan.names.length))throw new Error(result?.error||`Could not read every ${plan.category} file.`);
+      const byName=new Map(result.rules.map(rule=>[rule.name,rule]));
+      const resolvedNames=plan.category==='modes'?[...new Set(plan.names.map(name=>modeSelectionName(name,[...byName.keys()])))]:plan.names;
+      if(result.rules.length!==resolvedNames.length)throw new Error('Unexpected mode selection result.');
+      for(const name of resolvedNames){const rule=byName.get(name);if(!rule||typeof rule.content!=='string'||!rule.content.trim())throw new Error(`Missing or empty ${plan.category} source.`);rules.push({...rule,category:plan.category});}
+    }
+    if(new Set(rules.map(r=>r.name)).size!==rules.length)throw new Error('Duplicate rule filenames.');
+    return rules;
+  }
+  async function injectCurrentChatFromFloating(){
+    return runPlainRuleInjection(async()=>{await loadAutoConfig();return selectedInjectionPlans(autoConfig);});
+  }
+  function familyInjectionPlans(config,family){
+    if(!Object.hasOwn(FAMILY_INJECTION,family))throw new Error('Unsupported SOLO injection family.');
+    const target=FAMILY_INJECTION[family];
+    if(target.category==='modes')throw new Error(family+' requires live alias resolution.');
+    return [{category:target.category||(config.publicSource==='remote'?'remote':'public'),names:[target.name],...(target.category==='modes'&&config.modesSource==='remote'?{source:'remote'}:{})}];
+  }
+  async function injectCurrentChatFamily(family){
+    return runPlainRuleInjection(async()=>{
       await loadAutoConfig();
-      const plans=LOCAL_GROUPS.filter(c=>autoConfig[c].length).map(category=>({category,names:category==='public'?sortPublic(autoConfig[category]):[...autoConfig[category]],previous:[],remote:[]}));
-      if(!plans.length)return;
-      expected=plans.flatMap(plan=>plan.names);
-      if(expected.length>MAX_MESSAGE_ATTACHMENTS)throw new Error(`Maximum ${MAX_MESSAGE_ATTACHMENTS} selected files; ${expected.length} configured. Deselect files in Auto Inject.`);
-      guard('before-attach');
-      status('Auto Inject: preparing selected live local files...','busy');
-      const rules=await preparePlans(plans,true);guard('before-attach');
-      await attachLocalRuleFiles(rules,guard);
-      const prompt=buildLocalInjectionPrompt(plans,rules,true);
-      await sendPromptToCurrentChat(prompt,guard);
-      await storePlans(plans,null,true,prompt);
-      status(`Auto Inject sent: ${rules.length} file(s). Model confirmation pending.`,'success');
-    }catch(e){status(`Auto Inject: ${e.message} No automatic retry. If files were already staged, inspect the composer.`,'error');}
-    finally{injectionBusy=false;localRepo.applying=false;render();}
-  }
-  function startAutoMonitor(){
-    let lastURL=location.href;
-    const nav=performance.getEntriesByType('navigation')[0];
-    const entryMarker=()=>`noxoz.solo.visited:${window.navigation?.currentEntry?.key||location.href}`;
-    const visited=()=>{try{return sessionStorage.getItem(entryMarker())==='1';}catch{return false;}};
-    const markVisited=()=>{try{sessionStorage.setItem(entryMarker(),'1');}catch{}};
-    if(!panelVisible&&location.pathname==='/'&&nav?.type==='navigate'&&!document.wasDiscarded&&!visited())requestNewChat(true);
-    markVisited();
-    document.addEventListener('click',event=>{
-      const node=event.target instanceof Element?event.target.closest('a,button,[role="button"]'):null;
-      if(!node||root?.contains(node))return;
-      const labels=[node.getAttribute('aria-label'),node.getAttribute('title'),node.textContent].filter(Boolean).map(x=>x.trim());
-      if(['create-new-chat-button','new-chat-button'].includes(node.getAttribute('data-testid'))||labels.some(x=>/^(new chat|nouveau chat|nouvelle conversation)(?:\s*(?:ctrl|alt|shift|⌘|⌥).*)?$/i.test(x)))requestNewChat();
-      else if(node.closest('a[href*="/c/"]'))cancelAuto('existing conversation selected');
-    },true);
-    document.addEventListener('input',event=>{
-      if(event.isTrusted&&pendingNewChat&&blankRoute()&&event.target===findChatComposer())cancelAuto('user editing the composer');
-    },true);
-    window.addEventListener('popstate',()=>cancelAuto('history traversal'));
-    window.addEventListener('pagehide',()=>cancelAuto('page hidden'));
-    // Chrome Navigation API signals SPA route changes before the polling loop.
-    window.navigation?.addEventListener('navigate',event=>{
-      if(event.navigationType==='traverse'||event.navigationType==='reload'){cancelAuto('history or reload');return;}
-      if(autoContext&&!autoContext.submitting&&event.destination.url!==autoContext.href)cancelAuto('navigation started');
-      if(pendingNewChat&&pendingNewChat.targetURL&&event.destination.url!==pendingNewChat.targetURL)cancelAuto('new-chat destination changed');
-      if(pendingNewChat){
-        const destination=new URL(event.destination.url);
-        if(destination.origin!==location.origin||!blankRoute(destination.pathname))cancelAuto('navigation outside new-chat route');
+      if(FAMILY_INJECTION[family]?.category==='modes'){
+        const result=await messageAsync({type:'SOLO_RESOLVE_DEDICATED_MODE',source:autoConfig.modesSource,family});
+        if(!result?.ok||!dedicatedModeMatches(family,result.name||''))throw new Error(result?.error||family+' mode alias unavailable.');
+        return [{category:'modes',names:[result.name],...(autoConfig.modesSource==='remote'?{source:'remote'}:{})}];
       }
+      return familyInjectionPlans(autoConfig,family);
+    },family);
+  }
+  function orderPlainGroupedRules(rules){
+    const rank=rule=>{if(rule.category==='modes')return PUBLIC_AUTO_NAMES.length+2;if(rule.category==='private')return PUBLIC_AUTO_NAMES.length+1;const i=PUBLIC_AUTO_NAMES.indexOf(rule.name);return i<0?PUBLIC_AUTO_NAMES.length:i;};
+    return [...rules].sort((a,b)=>rank(a)-rank(b));
+  }
+  function buildPlainGroupedMessage(rules,family=null){
+    // Keep source text verbatim, including leading/trailing whitespace and CRLF.
+    // The only added text is the approved family-scoped preamble and blank-line separators.
+    const prefix=family?FAMILY_INJECTION[family].prefix:"Désactive et remplace exclusivement les versions précédentes des familles de règles SOLO identifiées dans les documents ci-dessous.\n\nDésactive et remplace également les versions précédentes de chacun des modes SOLO identifiés dans les documents ci-dessous. Les nouvelles versions injectées deviennent les versions de référence de ces modes dans ce chat.\n\nPréserve toutes les autres familles SOLO et tous les autres modes actuellement actifs, ainsi que leurs versions et leurs états d'activation.\n\nCette injection ne constitue en aucun cas une réinitialisation globale du contexte.\n\nSi un document constitue un mode ou un overlay, applique-le en complément des règles déjà actives, sans les désactiver et conformément à ses propres conditions d'activation.";
+    if(family){
+      const target=FAMILY_INJECTION[family];
+      const allowed=target.category?[target.category]:['public','remote'];
+      if(rules.length!==1||!(target.category==='modes'?dedicatedModeMatches(family,rules[0].name):rules[0].name===target.name)||!allowed.includes(rules[0].category))throw new Error('Dedicated injection requires exactly the requested rule or mode.');
+    }
+    return prefix+'\n\n'+rules.map(rule=>rule.content).join('\n\n');
+  }
+  // OPE is the sole exception to plain-text-only injection. Read the archive
+  // before editing the draft and transfer exact bytes through the normal upload input.
+  async function readOpeArchive(){
+    const result=await messageAsync({type:'SOLO_PREPARE_OPE_ZIP',href:location.href});
+    if(!result?.ok)throw new Error(result?.error||'Could not read the local ZIP.');
+    if(!/^regles_contextualisation_.+\.zip$/.test(result.name)||typeof result.base64!=='string'||!Number.isSafeInteger(result.size)||result.size<=0||result.size>32*1024*1024)throw new Error('Invalid ZIP response.');
+    const raw=atob(result.base64),bytes=new Uint8Array(raw.length);
+    if(raw.length!==result.size)throw new Error('ZIP transfer incomplete.');
+    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
+    return new File([bytes],result.name,{type:'application/zip',lastModified:result.modified});
+  }
+  function opeUploadInput(area){
+    const acceptsZip=input=>{
+      const accept=(input.getAttribute('accept')||'').trim().toLowerCase();
+      return !accept||accept.split(',').some(t=>['*','*/*','.zip','application/zip','application/x-zip-compressed','application/octet-stream','application/*'].includes(t.trim()));
+    };
+    const candidates=[...document.querySelectorAll('input[type="file"]')].filter(n=>n.isConnected&&!n.disabled&&!n.hasAttribute('webkitdirectory')&&!root?.contains(n)&&!n.closest('[role="dialog"]')&&acceptsZip(n));
+    const scoped=candidates.filter(n=>area.contains(n)||n.form===area);
+    if(scoped.length)return scoped.length===1?scoped[0]:null;
+    const known=candidates.filter(n=>n.id==='upload-files'||n.getAttribute('data-testid')==='file-upload-input');
+    return known.length?known.length===1?known[0]:null:candidates.length===1?candidates[0]:null;
+  }
+  function opeAttachmentNodes(composer){
+    const area=composerArea(composer);
+    if(!area)return [];
+    const nodes=[...new Set([...composerAttachments(composer),...area.querySelectorAll('[data-testid="file-thumbnail"],[data-testid="file-preview"],[data-testid="attachment-preview"]')])].filter(n=>visible(n)&&!n.contains(composer));
+    // Prefer a whole file chip over its nested remove control.
+    return nodes.filter(n=>!nodes.some(other=>other!==n&&other.contains(n)));
+  }
+  // OPE V7.3.12: preserve five-second pre-Send checks; finish on the first
+  // post-click UI submission transition instead of waiting for a later acknowledgement.
+  // ChatGPT owns upload readiness; UI acceptance is not server-side receipt.
+  async function retryOpeSend(inspect,attempt,report){
+    const deadline=Date.now()+120000;
+    let attempts=0;
+    while(Date.now()<deadline){
+      await sleep(5000);
+      if(Date.now()>deadline)break;
+      const state=inspect(attempts);
+      if(state.confirmed){report(`OPE_SENT — ${state.confirmed}`);return state.confirmed;}
+      if(attempts&&state.accepted){const evidence='submission transition observed (UI evidence)';report(`OPE_SENT — ${evidence}`);return evidence;}
+      if(!state.button){report('OPE_SEND_RETRY — Send disabled or unavailable; retry in 5 seconds.');continue;}
+      attempt(state.button);attempts++;
+      report(`OPE_SEND_CLICKED — attempt ${attempts}; checking submission in 5 seconds.`);
+      // A synchronous host transition can be acknowledged without another delay.
+      const after=inspect(attempts);
+      if(after.confirmed){report(`OPE_SENT — ${after.confirmed}`);return after.confirmed;}
+      if(after.accepted){const evidence='submission transition observed (UI evidence)';report(`OPE_SENT — ${evidence}`);return evidence;}
+    }
+    throw new Error(`OPE submission transition not observed within 120 seconds (${attempts} Send clicks). Automatic retries stopped; inspect the chat before sending manually.`);
+  }
+  function stageOpeArchive(input,file){
+    const transfer=new DataTransfer();transfer.items.add(file);
+    input.files=transfer.files;
+    if(input.files.length!==1||input.files[0].name!==file.name||input.files[0].size!==file.size)throw new Error('ZIP could not be staged in the upload input.');
+    input.dispatchEvent(new Event('change',{bubbles:true,composed:true}));
+  }
+  async function runPlainRuleInjection(getPlans,family=null){
+    const feedback=(text,kind)=>floatingFeedback(text,kind,family?familyButtons.get(family):floatingButton);
+    if(injectionBusy||autoSaving||floatingRunning||folderClearing){if(!floatingRunning)feedback('SOLO: another operation is active. Try again when it finishes.','warning');return;}
+    const originHref=location.href,originPath=conversationPath(),initialComposer=findChatComposer();
+    if(!originPath&&!blankRoute())return feedback('SOLO: current route is not a supported chat. Nothing injected.','warning');
+    if(dictationInProgress()||groupBusy()||composerText(initialComposer).trim()||(family==='OPE'?opeAttachmentNodes(initialComposer):composerAttachments(initialComposer)).length)return feedback('SOLO: an empty composer and finished generation are required. Draft and attachments preserved.','warning');
+    floatingRunning=true;injectionBusy=true;
+    const started=Date.now(),trace=(msg,level='DEBUG')=>{if(advancedDebugActive()||level==='ERROR'||level==='WARN')line(`PLAIN +${Date.now()-started}ms ${msg}`,level);};
+    let changed=false,submitting=false,boundPath=originPath,stage='PREPARE',sent=0,total=0,deferredCleanup=false;
+    let stopOpeDraftWatch=()=>{};
+    const navChanged=()=>{changed=true;};
+    const visibilityChanged=()=>{if(document.visibilityState!=='visible')navChanged();};
+    const navStarted=event=>{const dest=event.destination?.url;if(event.navigationType==='traverse'||event.navigationType==='reload')navChanged();else if(dest&&dest!==location.href){let promotion=false;try{const u=new URL(dest);promotion=submitting&&!boundPath&&u.origin===location.origin&&/^\/(?:.*\/)?c\/[^/]+\/?$/.test(u.pathname);}catch{}if(!promotion)navChanged();}};
+    const navigationClick=event=>{const node=event.target instanceof Element?event.target.closest('a,button,[role="button"]'):null;if(!node||root?.contains(node)||node===floatingButton||[...familyButtons.values()].includes(node))return;const labels=[node.getAttribute('aria-label'),node.getAttribute('title'),node.textContent].filter(Boolean).map(x=>x.trim());if(node.closest('a[href*="/c/"]')||['create-new-chat-button','new-chat-button'].includes(node.getAttribute('data-testid'))||labels.some(x=>/^(new chat|nouveau chat|nouvelle conversation)(?:\s*(?:ctrl|alt|shift|⌘|⌥).*)?$/i.test(x)))navChanged();};
+    window.addEventListener('popstate',navChanged);window.addEventListener('pagehide',navChanged);window.navigation?.addEventListener('navigate',navStarted);document.addEventListener('visibilitychange',visibilityChanged);document.addEventListener('click',navigationClick,true);
+    const cleanupNavigation=()=>{window.removeEventListener('popstate',navChanged);window.removeEventListener('pagehide',navChanged);window.navigation?.removeEventListener('navigate',navStarted);document.removeEventListener('visibilitychange',visibilityChanged);document.removeEventListener('click',navigationClick,true);};
+    const checkChat=()=>{
+      if(changed||(boundPath?conversationPath()!==boundPath:(!submitting&&location.href!==originHref)))throw new Error('Current chat changed; injection stopped.');
+      // A blank chat may acquire one conversation ID after Send. Bind the first
+      // observed promotion and reject subsequent chat changes.
+      if(submitting&&!boundPath){const path=conversationPath();if(path)boundPath=path;else if(!blankRoute()||location.href!==originHref)throw new Error('Current chat changed; injection stopped.');}
+    };
+    try{
+      feedback(family?`SOLO: ${family} — reading its ${family==='RA'?'selected Read Aloud mode':family==='DOC'?'selected document creation mode':'public rule'}…`:`SOLO: Button Injection — reading selected rules…`,'busy');render();
+      const plans=await getPlans();checkChat();
+      total=plans.reduce((n,p)=>n+p.names.length,0);
+      if(!total){feedback('SOLO: select at least one rule. Nothing sent.','warning');return;}
+      if(total>MAX_RULE_SELECTION)throw new Error(`Selection exceeds ${MAX_RULE_SELECTION} rules.`);
+      let rules=await preparePlans(plans);
+      checkChat();
+      if(rules.length!==total||rules.some(r=>typeof r.content!=='string'||!r.content.trim()))throw new Error('Missing or empty rule source; nothing sent.');
+      // OPE alone requires the latest live local ZIP, even when its rule source is Remote.
+      let archive=null,archiveStarted=false,opeDraftEdited=false;
+      if(family==='OPE'){
+        stage='ZIP_READ';feedback('SOLO: OPE — reading latest local ZIP…','busy');
+        archive=await readOpeArchive();checkChat();
+        trace(`ZIP_READ bytes=${archive.size}`);
+      }
+      // All source reads finish before touching the composer; no partial batches.
+      rules=orderPlainGroupedRules(rules);
+      const text=buildPlainGroupedMessage(rules,family);
+      checkChat();
+      let composer=null,area=null;const id=crypto.randomUUID();
+      let beforeUsers=null;
+      const bindEmpty=async()=>{
+        let last=null,lastArea=null,stable=0;
+        const ready=await waitFor(()=>{
+          checkChat();
+          if(!document.hasFocus()||document.visibilityState!=='visible')throw new Error('Originating ChatGPT tab lost focus.');
+          if(dictationInProgress()||groupBusy())throw new Error('Dictation or generation active. Nothing sent.');
+          if(beforeUsers&&groupUsers().some(n=>!beforeUsers.has(n)))throw new Error('A new user turn appeared. Nothing further sent.');
+          const next=findChatComposer(),nextArea=composerArea(next);
+          if(!next||!nextArea||(!originPath&&chatMessages())){last=null;stable=0;return null;}
+          if(composerText(next).trim()||(family==='OPE'?opeAttachmentNodes(next):composerAttachments(next)).length||nextArea.querySelector('[data-testid*="upload-progress"],[aria-label*="uploading" i]'))throw new Error('Composer not empty or attachment present. Draft preserved.');
+          stable=next===last&&nextArea===lastArea?stable+1:1;last=next;lastArea=nextArea;
+          return stable>=3?next:null;
+        },3500);
+        if(!ready)throw new Error('Current chat composer not ready after bounded wait. Nothing sent.');
+        composer=ready;area=composerArea(ready);if(!beforeUsers)beforeUsers=new Set(groupUsers());
+        return composer;
+      };
+      const guard=step=>{
+        checkChat();
+        if(!document.hasFocus()||document.visibilityState!=='visible')throw new Error('Originating ChatGPT tab lost focus. Nothing further sent.');
+        if(groupUsers().some(n=>!beforeUsers.has(n))||findChatComposer()!==composer||composerArea(composer)!==area||!composer.isConnected||!area.isConnected||dictationInProgress()||groupBusy())throw new Error('Composer or chat changed; nothing further sent.');
+        if(archiveStarted){
+          if(opeDraftEdited)throw new Error('Operator draft edited by user during ZIP upload. Nothing sent.');
+          // Do not gate on filename chips or transient DOM text layout.
+          // Trusted draft edits are still rejected; ChatGPT controls Send.
+        }else if((family==='OPE'?opeAttachmentNodes(composer):composerAttachments(composer)).length||area.querySelector('[data-testid*="upload-progress"],[aria-label*="uploading" i]'))throw new Error('ChatGPT staged an attachment instead of plain text, or an attachment was added. Staged content preserved; nothing further sent.');
+        if(step==='empty'&&composerText(composer).trim())throw new Error('Composer is not empty. Draft preserved.');
+        // No full-text pre-send comparison, as requested.
+        if(step==='send'&&!composerText(composer).trim())throw new Error('Composer is empty after native paste. Nothing sent.');
+      };
+      stage='PASTE';feedback(`SOLO: ${total} rules — one grouped plain-text paste…`,'busy');
+      if(advancedDebugActive()){
+        for(const rule of rules)trace(`FILE ${rule.category}/${rule.name} version=${rule.version} bytes=${new TextEncoder().encode(rule.content).length} SHA256=${await groupHash(rule.content)} request=${id}`);
+        trace(`GROUP_PAYLOAD rules=${total} chars=${text.length} bytes=${new TextEncoder().encode(text).length} request=${id}`);
+      }
+      await pastePlainRule(text,bindEmpty,guard,trace,value=>{stage=value;});guard('staged');
+      if(archive){
+        stage='ZIP_UPLOAD';feedback(`SOLO: OPE — attaching ${archive.name}…`,'busy');
+        guard('staged');
+        if(!composerText(composer).trim())throw new Error('Operator text missing after native paste. Nothing sent.');
+        const input=opeUploadInput(area);
+        if(!input)throw new Error('ZIP upload input unavailable or ambiguous. Nothing sent.');
+        guard('staged');archiveStarted=true;
+        // A user edit, file replacement or removal must not be sent by the loop.
+        const onDraftEdit=event=>{if(event.isTrusted&&(event.target===composer||composer.contains(event.target)||event.target?.matches?.('input[type="file"]')))opeDraftEdited=true;};
+        const onAttachmentEdit=event=>{if(!event.isTrusted)return;const node=event.target instanceof Element?event.target.closest('button,[role="button"]'):null;if(node&&area.contains(node)&&(/remove|delete|supprimer|retirer/i.test(`${node.getAttribute('aria-label')||''} ${node.getAttribute('data-testid')||''} ${node.getAttribute('title')||''}`)))opeDraftEdited=true;};
+        document.addEventListener('beforeinput',onDraftEdit,true);document.addEventListener('input',onDraftEdit,true);document.addEventListener('change',onDraftEdit,true);document.addEventListener('click',onAttachmentEdit,true);
+        stopOpeDraftWatch=()=>{document.removeEventListener('beforeinput',onDraftEdit,true);document.removeEventListener('input',onDraftEdit,true);document.removeEventListener('change',onDraftEdit,true);document.removeEventListener('click',onAttachmentEdit,true);};
+        const userCount=groupUsers().length,assistantCount=groupTurns('assistant').length;
+        let generationObserved=false;
+        stageOpeArchive(input,archive);
+        stage='OPE_SEND_RETRY';feedback('SOLO: OPE — checking Send every 5 seconds…','busy');
+        const inspect=attempts=>{
+          checkChat();
+          if(opeDraftEdited)throw new Error('Operator draft or attachment edited by user; retries stopped.');
+          const current=findChatComposer(),users=groupUsers(),busy=groupBusy();
+          const cleared=!!current&&current.isConnected&&!composerText(current).trim();
+          if(attempts){
+            if(busy||groupTurns('assistant').length>assistantCount)generationObserved=true;
+            if(users.length>userCount)return {confirmed:'new user turn observed (UI evidence)'};
+            if(cleared&&generationObserved)return {confirmed:'composer cleared and generation observed (UI evidence)'};
+            // Finish on the first post-click submission transition; no later
+            // user-turn rendering or generation acknowledgement is required.
+            if(cleared||generationObserved||!current||current!==composer||!composer.isConnected||!area.isConnected)return {accepted:true};
+          }
+          guard('staged');
+          if([...area.querySelectorAll('[data-testid*="upload-error"],[data-testid*="file-error"],[role="alert"],[data-state="error"]')].some(n=>visible(n)&&/upload|file|attach|télévers|fichier|échec/i.test(n.textContent||n.getAttribute('aria-label')||'')))throw new Error('ZIP upload error reported by ChatGPT; retries stopped.');
+          if(!composerText(composer).trim())throw new Error('Operator draft disappeared before Send; retries stopped.');
+          const state=plainSendControl(area);
+          return {button:state.candidates===1?state.button:null};
+        };
+        await retryOpeSend(inspect,send=>{
+          guard('send');
+          submitting=true;send.click();
+        },msg=>line(msg,'STATUS'));
+        sent=total;
+      }
+      if(!archive){
+      stage='SEND_READY';feedback(`SOLO: ${total} rules pasted — waiting for Send…`,'busy');
+      let lastSendState='';
+      const send=await waitFor(()=>{
+        guard('staged');const state=plainSendControl(area),summary=`candidates=${state.candidates} ready=${state.ready}`;
+        if(summary!==lastSendState){trace(`SEND_READY ${summary}`);lastSendState=summary;}
+        return composerText(composer).trim()?state.button:null;
+      },15000);
+      if(!send||!send.isConnected||!area.contains(send)||send!==plainSendControl(area).button)throw new Error(`Send control unavailable or ambiguous (${lastSendState}). Draft preserved.`);
+      guard('send');
+      /* V7.3.2 confirmation flow — intentionally disabled in V7.3.3.
+      const beforeDelivery={userCount:groupUsers().length,assistantCount:groupAssistants().length,stopObserved:false,assistantObserved:false};
+      stage='DELIVERY_UNCONFIRMED';submitting=true;send.click();line('SOLO: Send clicked once; waiting for UI acknowledgement.','STATUS');trace(`SEND clicked ${id}`);
+      let lastEvidence=null,lastEvidenceLog='';
+      const evidence=await waitFor(()=>{
+        checkChat();lastEvidence=plainDeliveryEvidence(beforeDelivery,text);
+        const summary=JSON.stringify(lastEvidence);
+        if(summary!==lastEvidenceLog){trace(`DELIVERY_SIGNALS ${summary}`);lastEvidenceLog=summary;}
+        return lastEvidence.method?lastEvidence:null;
+      },45000);
+      if(!evidence)throw new Error(`Send acknowledgement unconfirmed (user turns before=${beforeDelivery.userCount}, now=${lastEvidence?.userCount??groupUsers().length}; composer cleared=${lastEvidence?.cleared??false}; generation observed=${beforeDelivery.stopObserved}; new assistant turn=${beforeDelivery.assistantObserved}; unexpected user turn=${lastEvidence?.conflict??false}). No automatic retry.`);
+      sent=total;stage='SENT';
+      line(`SOLO: Send acknowledged by UI (${evidence.method}); ${sent}/${total} rules submitted in one message.`,'STATUS');trace(`SENT method=${evidence.method} rules=${sent}/${total} request=${id}`);
+      // Latch the acknowledgement: a Stop button or temporary assistant node may
+      // disappear before storage finishes. Only chat identity and contradictory
+      // new user-turn evidence can invalidate the subsequent bookkeeping.
+      const stillSameSubmission=()=>{checkChat();const users=groupUsers(),delta=users.length-beforeDelivery.userCount;return delta<=0||(delta===1&&plainDeliveryMatches(users.at(-1),text));};
+      stage='STATE_SAVE';
+      if(!boundPath){await waitFor(()=>{checkChat();return boundPath;},15000);if(!boundPath)throw new Error('Send acknowledged; new chat identity unconfirmed. No active-state record saved.');}
+      submitting=false;checkChat();
+      if(!stillSameSubmission())throw new Error('Send acknowledged; a different user turn appeared. No active-state record saved.');
+      const sentPlans=[...LOCAL_GROUPS,'remote'].map(category=>({category,names:rules.filter(r=>r.category===category).map(r=>r.name)}));
+      await storeFloatingPlans(sentPlans,boundPath,stillSameSubmission);
+      if(!stillSameSubmission())throw new Error('Send acknowledged; chat or user turn changed during bookkeeping. Check the saved state.');
+      // No response-content parsing or wait for generation completion.
+      stage='DONE';floatingFeedback(`SOLO: ${sent}/${total} rules submitted in one plain-text message. Review the response.`, 'success');
+      */
+      // For S, CTX, SCR and RA, a Send click remains the only completion criterion.
+      stage='SEND_CLICK';submitting=true;send.click();sent=total;
+      } // Non-OPE retains the original one-click submission path.
+      const submission=++latestSubmission;
+      trace(`SEND clicked ${id}`);
+      stage='DONE';feedback(archive?`SOLO: OPE + ZIP submitted — Send accepted by UI.`:`SOLO: ${sent} rules submitted — Send clicked.`, 'success');
+      // Persist only attempted submission metadata, separately from completion.
+      // A blank route may acquire a conversation ID later. This bounded local
+      // bookkeeping never holds the injection lock or tests delivery signals.
+      const sentPlans=[...LOCAL_GROUPS,'remote'].map(category=>({category,names:rules.filter(r=>r.category===category).map(r=>r.name)}));
+      const sameSubmission=()=>{if(submission!==latestSubmission)return false;checkChat();return true;};
+      deferredCleanup=true;
+      void (async()=>{
+        try{
+          if(!sameSubmission())return;
+          if(!boundPath){await waitFor(()=>sameSubmission()&&boundPath,15000);}
+          if(!sameSubmission())return;
+          if(!boundPath){line('SOLO: Send clicked; no conversation ID available for submitted-state storage.','WARN');return;}
+          submitting=false;
+          await storeFloatingPlans(sentPlans,boundPath,sameSubmission,family);
+          trace(`SUBMITTED_STATE saved rules=${sent}/${total} request=${id}`);
+          render();
+        }catch(e){line(`SOLO: Send clicked; submitted-state storage skipped or failed: ${e.message}`,'WARN');}
+        finally{cleanupNavigation();}
+      })();
+    }catch(e){trace(`ERROR stage=${stage} sent=${sent}/${total}: ${e.message}`,'ERROR');feedback(`SOLO: ${sent}/${total} rules submitted by Send click. [${stage}] ${e.message}`,sent?'warning':'error');}
+    finally{stopOpeDraftWatch();trace(`PERFORMANCE total=${Date.now()-started}ms stage=${stage} sent=${sent}/${total}`);if(!deferredCleanup)cleanupNavigation();floatingRunning=false;injectionBusy=false;render();}
+  }
+  function placeFloatingButton(position=floatingPosition){
+    if(!floatingButton)return;
+    const w=floatingButton.offsetWidth||34,h=floatingButton.offsetHeight||34;
+    // Separate geometry; initial location is the upper-right safe corner.
+    const saved=position||{left:innerWidth-w-VIEWPORT_MARGIN,top:VIEWPORT_MARGIN};
+    const pos=generic.clampPosition(saved,w,h,innerWidth,innerHeight);
+    floatingPosition=pos;floatingButton.style.setProperty('left',`${pos.left}px`,'important');floatingButton.style.setProperty('top',`${pos.top}px`,'important');
+    placeFloatingNotice();
+  }
+  function placeFloatingNotice(){
+    if(!floatingNotice||floatingNotice.hidden)return;
+    const anchor=floatingNoticeAnchor||floatingButton;if(!anchor)return;
+    const rect=anchor.getBoundingClientRect(),nw=floatingNotice.offsetWidth,nh=floatingNotice.offsetHeight;
+    let noticePos=generic.clampPosition({left:rect.right+6+nw<=innerWidth?rect.right+6:rect.left-nw-6,top:rect.top},nw,nh,innerWidth,innerHeight);
+    // Avoid obscuring another trigger with the status toast.
+    const peers=[floatingButton,...familyButtons.values()].filter(b=>b&&b!==anchor).map(b=>b.getBoundingClientRect());
+    if(peers.some(r=>noticePos.left<r.right&&noticePos.left+nw>r.left&&noticePos.top<r.bottom&&noticePos.top+nh>r.top)){
+      noticePos=generic.clampPosition({left:rect.left,top:rect.bottom+6+nh<=innerHeight?rect.bottom+6:rect.top-nh-6},nw,nh,innerWidth,innerHeight);
+    }
+    floatingNotice.style.setProperty('left',`${noticePos.left}px`,'important');floatingNotice.style.setProperty('top',`${noticePos.top}px`,'important');
+  }
+  async function initFloatingButton(){
+    document.getElementById(FLOAT_ID)?.remove();document.getElementById(`${FLOAT_ID}-notice`)?.remove();
+    floatingButton=el('button','', 'S',document.documentElement);floatingButton.id=FLOAT_ID;floatingButton.type='button';
+    floatingButton.title='Grouped plain-text SOLO injection in current chat (drag to move)';floatingButton.setAttribute('aria-label',floatingButton.title);
+    floatingNotice=el('div','',null,document.documentElement);floatingNotice.id=`${FLOAT_ID}-notice`;floatingNotice.setAttribute('role','status');floatingNotice.setAttribute('aria-live','polite');floatingNotice.hidden=true;
+    let gesture=null,suppressClick=false;
+    floatingButton.addEventListener('pointerdown',event=>{
+      if(event.button!==0||!event.isPrimary)return;
+      event.stopPropagation();suppressClick=false;
+      gesture={id:event.pointerId,x:event.clientX,y:event.clientY,start:{...floatingPosition},dragged:false};
+      floatingButton.setPointerCapture(event.pointerId);
     });
+    floatingButton.addEventListener('pointermove',event=>{
+      if(!gesture||gesture.id!==event.pointerId)return;
+      const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+      if(!gesture.dragged&&Math.hypot(dx,dy)<5)return;
+      gesture.dragged=true;floatingButton.dataset.dragging='true';
+      placeFloatingButton({left:gesture.start.left+dx,top:gesture.start.top+dy});event.preventDefault();event.stopPropagation();
+    });
+    const endGesture=event=>{
+      if(!gesture||gesture.id!==event.pointerId)return;
+      suppressClick=gesture.dragged||event.type!=='pointerup';const moved=gesture.dragged;gesture=null;delete floatingButton.dataset.dragging;
+      if(floatingButton.hasPointerCapture(event.pointerId))floatingButton.releasePointerCapture(event.pointerId);
+      if(moved)void chrome.storage.local.set({[FLOAT_POS_KEY]:{...floatingPosition}}).catch(e=>floatingFeedback(`SOLO: position could not be saved: ${e.message}`,'warning'));
+    };
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])floatingButton.addEventListener(type,endGesture);
+    floatingButton.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      if(suppressClick&&event.detail!==0){suppressClick=false;return;}
+      suppressClick=false;if(event.isTrusted)void injectCurrentChatFromFloating();
+    });
+    placeFloatingButton();
+    try{const saved=(await chrome.storage.local.get(FLOAT_POS_KEY))[FLOAT_POS_KEY];if(Number.isFinite(saved?.left)&&Number.isFinite(saved?.top))placeFloatingButton(saved);}catch(e){line(`Floating button position unavailable: ${e.message}`,'WARN');}
+    window.addEventListener('resize',()=>placeFloatingButton(),{passive:true});
+    await initFamilyButtons();
+  }
+  function placeFamilyButton(family,position=familyPositions.get(family)){
+    const button=familyButtons.get(family);if(!button)return;
+    const pos=generic.clampPosition(position||defaultFamilyPosition(family),button.offsetWidth||34,button.offsetHeight||34,innerWidth,innerHeight);
+    familyPositions.set(family,pos);button.style.setProperty('left',`${pos.left}px`,'important');button.style.setProperty('top',`${pos.top}px`,'important');
+    placeFloatingNotice();
+  }
+  function defaultFamilyPosition(family){
+    // OPE and RA are additive: never move existing triggers on upgrade.
+    if(family==='OPE'||family==='RA'||family==='DOC'){
+      const step=40,size=34,anchor=familyPositions.get(family==='DOC'?'RA':family==='RA'?'OPE':'SCR')||floatingPosition;
+      const peers=[floatingPosition,...familyPositions.values()].filter(Boolean);
+      const fits=pos=>peers.every(p=>Math.abs(p.left-pos.left)>=size||Math.abs(p.top-pos.top)>=size);
+      const clampCandidate=pos=>generic.clampPosition(pos,size,size,innerWidth,innerHeight);
+      // Prefer the next slot after the preceding button, then neighboring slots. Search a bounded
+      // grid if saved custom positions occupy the immediate neighborhood.
+      const candidates=[{left:anchor.left+step,top:anchor.top},{left:anchor.left+2*step,top:anchor.top},
+        {left:anchor.left-3*step,top:anchor.top},{left:anchor.left,top:anchor.top+step},{left:anchor.left,top:anchor.top-step}];
+      for(const candidate of candidates){const pos=clampCandidate(candidate);if(fits(pos))return pos;}
+      for(let top=VIEWPORT_MARGIN;top+size<=innerHeight-VIEWPORT_MARGIN;top+=step){
+        for(let left=VIEWPORT_MARGIN;left+size<=innerWidth-VIEWPORT_MARGIN;left+=step){const pos={left,top};if(fits(pos))return pos;}
+      }
+      return clampCandidate(candidates[0]); // Extremely small viewports may not fit every button.
+    }
+    // Preserve the saved S position. Prefer S/CTX/SCR to its right if there is
+    // room, otherwise put CTX/SCR immediately to its left; wrap on tiny screens.
+    const step=40,index=family==='CTX'?0:1,anchor=floatingPosition;
+    if(anchor.left+3*step<=innerWidth-VIEWPORT_MARGIN)return {left:anchor.left+(index+1)*step,top:anchor.top};
+    if(anchor.left-2*step>=VIEWPORT_MARGIN)return {left:anchor.left-(2-index)*step,top:anchor.top};
+    return {left:anchor.left,top:anchor.top+3*step<=innerHeight-VIEWPORT_MARGIN?anchor.top+(index+1)*step:anchor.top-(index+1)*step};
+  }
+  async function initFamilyButtons(){
+    for(const family of Object.keys(FAMILY_INJECTION)){
+      const id=`${FLOAT_ID}-${family.toLowerCase()}`;
+      document.getElementById(id)?.remove();
+      const button=el('button','noxoz-solo-family-inject',family,document.documentElement);button.id=id;button.type='button';
+      button.title=family==='DOC'?'Inject and activate selected SOLO document creation mode (drag to move)':family==='RA'?'Inject and activate selected SOLO Read Aloud mode (drag to move)':family==='OPE'?'Inject SOLO Operator and attach latest local ZIP in current chat (drag to move)':`Inject only SOLO ${family==='CTX'?'Contextualisation':family==='SCR'?'Scripting':'Operator'} in current chat (drag to move)`;button.setAttribute('aria-label',button.title);
+      familyButtons.set(family,button);placeFamilyButton(family);
+      let gesture=null,suppressClick=false;
+      button.addEventListener('pointerdown',event=>{
+        if(event.button!==0||!event.isPrimary)return;
+        event.stopPropagation();suppressClick=false;
+        gesture={id:event.pointerId,x:event.clientX,y:event.clientY,start:{...familyPositions.get(family)},dragged:false};
+        button.setPointerCapture(event.pointerId);
+      });
+      button.addEventListener('pointermove',event=>{
+        if(!gesture||gesture.id!==event.pointerId)return;
+        const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+        if(!gesture.dragged&&Math.hypot(dx,dy)<5)return;
+        gesture.dragged=true;button.dataset.dragging='true';
+        placeFamilyButton(family,{left:gesture.start.left+dx,top:gesture.start.top+dy});event.preventDefault();event.stopPropagation();
+      });
+      const endGesture=event=>{
+        if(!gesture||gesture.id!==event.pointerId)return;
+        suppressClick=gesture.dragged||event.type!=='pointerup';const moved=gesture.dragged;gesture=null;delete button.dataset.dragging;
+        if(button.hasPointerCapture(event.pointerId))button.releasePointerCapture(event.pointerId);
+        if(moved)void chrome.storage.local.set({[familyPositionKey(family)]:{...familyPositions.get(family)}}).catch(e=>floatingFeedback(`SOLO: ${family} position could not be saved: ${e.message}`,'warning',button));
+      };
+      for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,endGesture);
+      button.addEventListener('click',event=>{
+        event.preventDefault();event.stopPropagation();
+        if(suppressClick&&event.detail!==0){suppressClick=false;return;}
+        suppressClick=false;if(event.isTrusted)void injectCurrentChatFamily(family);
+      });
+      try{const saved=(await chrome.storage.local.get(familyPositionKey(family)))[familyPositionKey(family)];if(Number.isFinite(saved?.left)&&Number.isFinite(saved?.top)&&!gesture)placeFamilyButton(family,saved);}catch(e){line(`Floating ${family} position unavailable: ${e.message}`,'WARN');}
+    }
+    window.addEventListener('resize',()=>{for(const family of familyButtons.keys())placeFamilyButton(family);},{passive:true});
+  }
+  // Refresh displayed category state on navigation only; never inject on navigation.
+  function startContextMonitor(){
+    let lastURL=location.href;
     const timer=setInterval(()=>{
       if(!chrome.runtime?.id||!root?.isConnected){clearInterval(timer);return;}
       if(location.href!==lastURL){
+        if(injectionBusy)return;
         lastURL=location.href;
-        if(autoContext&&!autoContext.submitting&&location.href!==autoContext.href)cancelAuto('chat route changed');
-        if(!blankRoute()&&pendingNewChat)cancelAuto('route changed outside new chat');
-        markVisited();
-        if(!injectionBusy)void ensureActiveRulesContext().then(loadCategoryActive).then(render).catch(e=>status(e.message,'error'));
+        blankStateId=crypto.randomUUID();
+        publicRules.activeContextKey=localRepo.activeContextKey=categoryContext=null;
+        publicRules.active=new Set();for(const category of LOCAL_GROUPS)localGroups[category].active=new Set();
+        const context=chatContextKey();
+        void ensureActiveRulesContext().then(loadCategoryActive).then(()=>{if(chatContextKey()===context)render();}).catch(e=>{if(chatContextKey()===context)status(e.message,'error');});
       }
-      confirmNewChat();void tryAutoInject();
     },150);
   }
 
@@ -1436,14 +1630,14 @@
   async function applyCI() {
     if (!ci.text || ci.busy) return status('Fetch CI first.','error');
     const expectedText = ci.text;
-    if (!window.confirm(`Replace your ChatGPT account Custom Instructions with ${ci.sourceVersion || 'the fetched SOLOLAST'} from GitHub? No backup is created.`)) {
+    if (!window.confirm(`Replace your ChatGPT account Custom Instructions with ${ci.sourceVersion || 'the fetched SOLOLAST'} from ${ci.source || ui.ciSource}? No backup is created.`)) {
       status('CI replacement cancelled.','ready');return;
     }
     ci.busy = true;
     status('Checking current SOLOLAST and authenticated ChatGPT session...','busy');
     try {
-      line('Session-based apply: refreshing the current GitHub Contents object and using page-origin authenticated request.', 'DEBUG');
-      const result = await messageAsync({type:'SOLO_APPLY_CI_SESSION', expectedText});
+      line('Session-based apply: refreshing the selected CI source and using page-origin authenticated request.', 'DEBUG');
+      const result = await messageAsync({type:'SOLO_APPLY_CI_SESSION', expectedText,source:ci.source || ui.ciSource});
       if (result?.changed && result?.latest?.text) {
         ci.text = result.latest.text;
         ci.sourceVersion = result.latest.sourceVersion;
@@ -1471,68 +1665,15 @@
     } finally {ci.busy = false;}
   }
 
-  function trackPointerGesture(target, pointerId, onMove, onFinish) {
-    // Window-level capture keeps drag/resize working after the pointer moves
-    // beyond a 24 x 24 px panel. Cleanup is mandatory even on pointercancel.
-    let ended=false;
-    const move=event=>{
-      if (event.pointerId!==pointerId || ended) return;
-      onMove(event);
-    };
-    const finish=event=>{
-      if (event.pointerId!==pointerId || ended) return;
-      ended=true;
-      window.removeEventListener('pointermove',move,true);
-      window.removeEventListener('pointerup',finish,true);
-      window.removeEventListener('pointercancel',finish,true);
-      try { if (target.hasPointerCapture(pointerId)) target.releasePointerCapture(pointerId); } catch {}
-      onFinish();
-    };
-    window.addEventListener('pointermove',move,true);
-    window.addEventListener('pointerup',finish,true);
-    window.addEventListener('pointercancel',finish,true);
-    try { target.setPointerCapture(pointerId); } catch {}
-  }
-  function attachDrag(handle) {
-    handle.addEventListener('pointerdown', ev => {
-      if (ev.button!==0 || ev.target.closest('button,a,input,textarea,.noxoz-ui-nav,.solo-resize')) return;
-      ev.preventDefault();
-      const m=geo();
-      const origin={px:ev.clientX,py:ev.clientY,x:m.x??VIEWPORT_MARGIN,y:m.y??VIEWPORT_MARGIN};
-      trackPointerGesture(handle,ev.pointerId,
-        e=>{m.x=origin.x+e.clientX-origin.px;m.y=origin.y+e.clientY-origin.py;setGeometry();},
-        ()=>{void saveLayout();});
+  function installShellGeometry() {
+    generic.installGeometry(root,{
+      mode:()=>ui.displayMode,
+      clampSize:size=>generic.clampSize(ui.displayMode,size,innerWidth,innerHeight),
+      applyResizeBox:(left,top,width,height)=>{Object.assign(geo(),{x:left,y:top,w:width,h:height});setGeometry();},
+      applyPosition:({left,top})=>{Object.assign(geo(),{x:left,y:top});setGeometry();},
+      saveCurrentPosition:()=>{},saveCurrentSize:()=>{},saveState:saveLayout,
+      setSplit:value=>{ui.developerSplit=value;}
     });
-  }
-  function addHandles() {
-    if (isButton()) return;
-    for (const edge of ['n','s','e','w','ne','nw','se','sw']) {
-      const handle=el('div',`solo-resize solo-resize-${edge}`,null,root);
-      handle.dataset.edge=edge;
-      handle.setAttribute('aria-label',`Resize SOLO Control Center ${edge}`);
-      handle.setAttribute('title',`Resize ${edge}`);
-      handle.addEventListener('pointerdown',ev=>{
-        if (ev.button!==0) return;
-        ev.stopPropagation();ev.preventDefault();
-        const m=geo(),r=root.getBoundingClientRect();
-        const start={w:r.width,h:r.height,x:r.left,y:r.top,pointerX:ev.clientX,pointerY:ev.clientY};
-        const minW=minWidth(ui.displayMode),minH=minHeight(ui.displayMode);
-        trackPointerGesture(handle,ev.pointerId,e=>{
-          const dx=e.clientX-start.pointerX,dy=e.clientY-start.pointerY,b=bounds();
-          if(edge.includes('e')) m.w=clamp(start.w+dx,Math.min(minW,b.w-2*VIEWPORT_MARGIN),Math.max(minW,b.w-start.x-VIEWPORT_MARGIN));
-          if(edge.includes('s')) m.h=clamp(start.h+dy,Math.min(minH,b.h-2*VIEWPORT_MARGIN),Math.max(minH,b.h-start.y-VIEWPORT_MARGIN));
-          if(edge.includes('w')) {
-            const w=clamp(start.w-dx,Math.min(minW,b.w-2*VIEWPORT_MARGIN),start.x+start.w-VIEWPORT_MARGIN);
-            m.x=start.x+start.w-w;m.w=w;
-          }
-          if(edge.includes('n')) {
-            const h=clamp(start.h-dy,Math.min(minH,b.h-2*VIEWPORT_MARGIN),start.y+start.h-VIEWPORT_MARGIN);
-            m.y=start.y+start.h-h;m.h=h;
-          }
-          setGeometry();
-        },()=>{void saveLayout();});
-      });
-    }
   }
   async function init() {
     // A reload can leave an orphaned panel until the ChatGPT tab refreshes.
@@ -1540,45 +1681,46 @@
     if (stalePanel) {stalePanel.remove();line('Removed an orphaned panel from the old extension context.','DEBUG');}
     root = el('section','noxoz-solo-floating solo-hidden',null,document.documentElement);
     root.id=ROOT_ID;
-    root.setAttribute('aria-label','NoXoZ SOLO Control Center');
+    root.setAttribute('aria-label','NoXoZ SOLO Control Center');root.setAttribute('data-noxoz-ui','');
+    root.addEventListener('click',genericActions);installShellGeometry();
     await loadLayout();
+    await loadAdvancedLogging();
     await loadActiveRulesForCurrentChat();
     await restoreLocalRepository();
     await loadAutoConfig();
     await loadCategoryActive();
-    ui.displayMode='mini';
-    ui.view='user';ui.size='mini';
     panelVisible=false;
     try {
+      const tab=await messageAsync({type:'SOLO_UI_TAB_GET'});
+      if(MODES.includes(tab?.mode))assignMode(tab.mode);
+      panelVisible=generic.shouldRestoreVisibility(ui.alwaysVisible,tab?.visible,false);
       const response=await messageAsync({type:'SOLO_CONSUME_RELOAD_RESTORE'});
-      if(response?.ok && MODES.includes(response.mode)) {
-        const proxy={mode:'mini',dev:false};
-        generic.applyLogicalMode(proxy,response.mode);
-        ui.displayMode=response.mode;
-        ui.view=proxy.dev?'developer':'user';ui.size=proxy.mode;
-        panelVisible=true;
-      }
-    } catch (error) { /* Normal refresh or first load: keep UI hidden. */ }
+      if(response?.ok && MODES.includes(response.mode)){assignMode(response.mode);panelVisible=true;}
+    } catch(error){/* Default hidden if session state is unavailable. */}
+    await messageAsync({type:'SOLO_UI_TAB_SET',mode:ui.displayMode,visible:panelVisible}).catch(()=>{});
     line(`SOLO Control Center v${VERSION} initialized; new in-memory Developer DEBUG session.`, 'DEBUG');
-    line('Account CI, GitHub public SOLO, local categories and user-configured Auto Inject ready.');
+    line('Account CI, GitHub public SOLO, local categories and user-configured Button Injection ready.');
     render();
     window.addEventListener('resize',setGeometry,{passive:true});
-    chrome.storage.onChanged.addListener((changes,area)=>{if(area==='local'&&changes[AUTO_KEY]){autoConfig=sanitizeAuto(changes[AUTO_KEY].newValue);render();}});
-    startAutoMonitor();
+    chrome.storage.onChanged.addListener((changes,area)=>{if(area!=='local')return;if(changes[STORAGE_KEY]){const next=changes[STORAGE_KEY].newValue?.alwaysVisible===true;if(next!==ui.alwaysVisible){ui.alwaysVisible=next;render();}}if(changes[ADVANCED_LOG_KEY]){advancedLogging=changes[ADVANCED_LOG_KEY].newValue===true;const select=root?.querySelector('.solo-advanced-log-select');if(select)select.value=advancedLogging?'on':'off';}if(changes[AUTO_KEY]){autoConfig=sanitizeAuto(changes[AUTO_KEY].newValue);ui.publicSource=autoConfig.publicSource;ui.modesSource=autoConfig.modesSource;render();}});
+    await initFloatingButton();
+    startContextMonitor();
   }
   const initPromise = init();
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message?.type === 'SOLO_LOCAL_REPO_UPDATED') {
       initPromise.then(async () => {
+        if(ci.source==='local')ci.text=null;
+        resetComparison();
         localRepo.name = message.name || null;
         localRepo.handle = localRepo.name ? {kind:'directory'} : null;
         localRepo.permission = message.permission || 'granted';
-        if (Array.isArray(message.items)) localRepo.items = message.items;
+        if (Array.isArray(message.items)) localRepo.items = message.items.filter(i=>!i.name.includes('_MODE_'));
         else localRepo.items = [];
-        localGroups.private.items=[];localGroups.modes.items=[];
+        localGroups.private.items=[];localGroups.modes.items=Array.isArray(message.items)?message.items.filter(i=>MODE_NAME.test(i.name)):[];
         await loadAutoConfig();
-        if(ui.mainTab==='private'||ui.mainTab==='modes')await listLocalCategory(ui.mainTab);
-        status(`Local repository selected: ${localRepo.name}.`,'success');
+        if(localRepo.name&&(ui.mainTab==='private'||(ui.mainTab==='modes'&&ui.modesSource==='local')))await listLocalCategory(ui.mainTab);
+        status(localRepo.name?`Local repository selected: ${localRepo.name}.`:'Local repository selection cleared.','success');
         line(`Local repository selected using extension-origin picker: ${localRepo.name}.`, 'DEBUG');
         render();
         sendResponse({ok:true});
@@ -1587,21 +1729,15 @@
     }
     if (!['SOLO_TOGGLE_UI','SOLO_SHOW_UI','SOLO_HIDE_UI'].includes(message?.type)) return false;
     // Acknowledgement is essential to the Export-style recovery algorithm.
-    initPromise.then(() => {
+    initPromise.then(async () => {
       if (!root || !root.isConnected) throw new Error('Floating panel is missing.');
       const before = panelVisible;
       if (message.type === 'SOLO_TOGGLE_UI') panelVisible = !panelVisible;
       else panelVisible = message.type === 'SOLO_SHOW_UI';
-      if (panelVisible && !before) {
-        // A normal browser refresh has no visible panel. Only a user toolbar click
-        // opens it, always at MINI with its own previously saved position and size.
-        ui.displayMode='mini';
-        ui.view='user';ui.size='mini';
-        render();
-        void saveLayout();
-      }
-      root.classList.toggle('solo-hidden', !panelVisible);
-      if (panelVisible) setGeometry();
+      if(panelVisible&&!before){const proxy=uiProxy();generic.openRemembered(proxy,ui.displayMode);assignMode(generic.logicalMode(proxy));render();}
+      root.classList.toggle('solo-hidden',!panelVisible);
+      if(panelVisible)setGeometry();
+      await saveLayout();
       line(`Toolbar ${message.type}: ${before ? 'visible' : 'hidden'} -> ${panelVisible ? 'visible' : 'hidden'}`, 'DEBUG');
       sendResponse({ok:true,visible:panelVisible,version:VERSION});
     }).catch(error => sendResponse({ok:false,error:String(error.message || error)}));

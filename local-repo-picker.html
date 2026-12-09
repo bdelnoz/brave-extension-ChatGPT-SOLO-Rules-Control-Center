@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- NoXoZ SOLO Control Center v6.0.3 — extension-owned directory picker -->
+<!-- NoXoZ SOLO Control Center v7.6.1 — extension-owned directory picker -->
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SOLO Control Center — Local Repository</title>
 <style>
@@ -8,13 +8,13 @@ main{width:min(650px,95vw);background:#0d2445;border:1px solid #24baff;border-ra
 h1{font-size:20px;margin:0 0 16px;color:white}p{line-height:1.55}button{background:#145d9d;color:#fff;font-weight:700;font-size:15px;border:1px solid #00b7fc;border-radius:9px;padding:12px 16px;cursor:pointer}button:hover{background:#1678c2}button:disabled{opacity:.5;cursor:wait}
 #result{margin-top:18px;background:#091b34;border:1px solid #31557c;padding:12px;border-radius:8px;white-space:pre-wrap;line-height:1.5}
 small{display:block;margin-top:14px;color:#a6c4db}input{display:none} #droparea{margin-top:16px;padding:24px 16px;border:2px dashed #28b6ef;border-radius:10px;text-align:center;color:#cae9fb;background:#061d35;transition:background .15s,border-color .15s} #droparea.over{background:#17416a;border-color:#b0f1ff} .secondary{margin-top:12px;background:#142e55} .hint{font-size:13px;color:#bdd6ec}
-</style></head><body><main><h1>NoXoZ SOLO Control Center — v6.0.3</h1>
-<p>Select the <strong>root of your local SOLO Git repository</strong>. Live folder access supports root public rules, root SOLOLAST modes, and the explicitly selected <code>.private/</code> category. Auto Inject and RELOAD require live access.</p>
+</style></head><body><main><h1>NoXoZ SOLO Control Center — v7.6.1</h1>
+<p>Select the <strong>root of your local SOLO Git repository</strong>. Live folder access supports public rules and modes in <code>SOLOLAST/</code> and the explicitly selected <code>.private/</code> category. Button Injection and RELOAD require live access.</p>
 <button id="choose" type="button">Select Local Repository Folder</button>
 <button id="grant" type="button" hidden>Restore Local Folder Access</button>
-<div id="droparea" role="region" aria-label="Drop local repository folder here">Drag your local repository folder from the file manager here<br><span class="hint">Drag/drop uses a live handle when supported; otherwise only root public rules and modes are snapshotted. Private files require live access.</span></div>
-<button id="selectfiles" type="button" class="secondary">Select Public Rule / Mode Files (.md)</button>
+<div id="droparea" role="region" aria-label="Drop local repository folder here">Drag your local repository folder from the file manager here<br><span class="hint">Drag/drop uses a live handle when supported; otherwise only public rules and modes inside SOLOLAST are snapshotted. Private files require live access.</span></div>
+<button id="selectfiles" type="button" class="secondary">Select Public Rule Files (.md)</button>
 <input id="fallback" type="file" accept=".md,text/markdown,text/plain" multiple>
 <div id="result" role="status" aria-live="polite">Ready.</div>
-<small>Read-only local access. No remote repository write or recursive import. Explicit Apply / enabled Auto Inject sends selected files to ChatGPT.</small></main>
+<small>Read-only local access. No remote repository write or recursive import. Explicit Apply / green S Button Injection sends selected files to ChatGPT.</small></main>
 <script src="local-repo-picker.js"></script></body></html>

@@ -1,19 +1,16 @@
-/*
- * NoXoZ Generic UI - generic-ui-config.js
- * Reusable browser-extension UI shell configuration.
- * NoXoZ SOLO Control Center integration: v5.0.3
- */
-(function initNoXoZGenericUIConfig(global) {
+/* NoXoZ Generic UI - v7.0.3. Immutable defaults; host overrides via NoXoZGenericUIHostConfig before loading. */
+(function (global) {
   'use strict';
+  const host = global.NoXoZGenericUIHostConfig || {};
+  const defaults = {
+    button: { resizable: false }, mini: { resizable: true, defaultWidth: 126, minWidth: 24, minHeight: 24 },
+    maxiUser: { resizable: true, defaultWidth: 274, minWidth: 24, minHeight: 24 },
+    maxiDev: { resizable: true, defaultWidth: 314, minWidth: 24, minHeight: 24 }
+  };
+  const modes = Object.fromEntries(Object.entries(defaults).map(([key, value]) => [key, Object.freeze({...value, ...host.modes?.[key]})]));
   global.NoXoZGenericUIConfig = Object.freeze({
-    storageNamespace: 'noxoz.generic-ui.solo-control-center',
-    defaultOpenMode: 'mini',
-    safeMargin: 8,
-    modes: Object.freeze({
-      button: Object.freeze({ resizable: false }),
-      mini: Object.freeze({ resizable: true, minWidth: 24, minHeight: 24 }),
-      maxiUser: Object.freeze({ resizable: true, defaultWidth: 261, minWidth: 24, minHeight: 24 }),
-      maxiDev: Object.freeze({ resizable: true, defaultWidth: 261, minWidth: 24, minHeight: 24 })
-    })
+    defaultOpenMode: 'mini', safeMargin: 8,
+    supportUrl: 'https://donate.stripe.com/6oUdRbfsifpQ8DzbbWfQI00',
+    ...host, signature: '@NoXoZ.be', modes: Object.freeze(modes)
   });
 }(window));

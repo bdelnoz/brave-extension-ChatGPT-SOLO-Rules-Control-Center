@@ -7,14 +7,45 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V6.0.3
-# Date              : 2026-11-27
+# Version           : V7.6.1
+# Date              : 2026-12-09 03:20:18 +0100
 # Description       : Read-only local repository chooser with persistent native directory
 #                     handles or safe root-only drag/drop and small-file fallback.
-# Changelog         : V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
+# Changelog         : V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
+#                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
+#                     V7.5.0 - Canonical family versions, GitHub SOLOLAST paths, compact live Local/Remote comparison and dedicated DOC trigger.
+#                     V7.4.2 - Display mode labels without the family prefix; preserve alias identity and version metadata.
+#                     V7.4.1 - Add dedicated local RA Read Aloud injection with mode-scoped replacement and independent status/position.
+#                     V7.4.0 - Restore standalone Modes, migrate local public/CI aliases to SOLOLAST, preserve grouped injection and Generic UI.
+#                     V7.3.13 - Uniform floating trigger status borders for S, CTX, SCR and OPE; preserve independent feedback, injection behavior and Generic UI.
+#                     V7.3.12 - Finish OPE immediately on an observed post-Send submission transition, release the lock and show a green success border.
+#                     V7.3.11 - Replace OPE attachment-name readiness gate with five-second Send retries and stop on submission UI evidence; preserve other triggers.
+#                     V7.3.10 - Fix OPE upload wait across draft DOM whitespace/reflow; require stable enabled Send and preserve all other triggers.
+#                     V7.3.9 - Attach latest local versioned ZIP to the OPE message before its single Send; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.8 - Add dedicated floating OPE Operator injection with independent position; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.7 - Replace only the grouped S preamble with the approved family-scoped, overlay-aware instruction; preserve CTX/SCR and runtime behavior.
+#                     V7.3.6 - Add independent floating CTX and SCR injection buttons with family-specific reset and scoped submitted-state tracking; preserve S and Generic UI.
+#                     V7.3.5 - Fix SPA chat targeting and bounded pre-paste composer/focus recovery; preserve single native paste and Send.
+#                     V7.3.4 - Integrate immutable Generic UI v7.0.3 with host adapter, VIS, remembered modes and Developer splitter.
+#                     V7.3.3 - Disable post-Send acknowledgement; finish immediately after one Send click.
+#                     V7.3.2 - Multi-signal Send acknowledgement; preserve native grouped paste and single Send.
+#                     V7.3.1 - Unified Button Injection; retire Manual Injection and standalone Modes.
+#                     V7.3.0 - One grouped native plain-text paste and Send; remove redundant paste editing command.
+#                     V7.2.9 - Unified plain-text Apply engine; non-blocking paste; new-turn delivery confirmation.
+#                     V7.2.8 - Global Developer DEBUG ON/OFF filter, default OFF, timestamps and standard logs preserved.
+#                     V7.2.7 - Post-paste editor serialization checks, scoped Send readiness and phase diagnostics.
+#                     V7.2.6 - Native browser plain-text paste; exact reset prefix once; no model-facing correlation ID.
+#                     V7.2.5 - Sequential plain-text Button Injection; one complete rule file per message, no attachment or mandatory report.
+#                     V7.2.4 - Add persistent, opt-in Advanced Logging selector in Maxi Developer; preserve grouped injection and report analysis.
+#                     V7.2.3 - Grouped selective RESET + LOAD, correlated delivery, compact final table and advanced diagnostics.
+#                     V7.2.0 - Sequential LOAD/RELOAD, response correlation and diagnostics (historical).
+#                     V7.0.0 - Selective SOLO context reset and selected-set replacement on floating Button Injection.
+#                     V6.0.5 - Enhanced Button Injection loading protocol.
+#                     V6.0.4 - Add independent draggable fluorescent-S current-chat Button Injection trigger.
+#                     V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
 #                     V6.0.2 - New-chat composer isolation and 20-file attachment ceiling.
 #                     V6.0.1 - Restore visible rule checkboxes; no injection logic change.
-#                     V6.0.0 - Local Public/Private/Modes and independent Auto Inject / manual RELOAD.
+#                     V6.0.0 - Local Public/Private/Modes and independent Button Injection / manual RELOAD.
 #                     V5.0.2 - UI integration release metadata only; folder picker behavior unchanged.
 #                     V5.0.1 - Preserve validated extension-owned folder picker; no functional change.
 #                     V5.0.0 - Keep folder picker behavior unchanged while updating visible release version.
@@ -64,8 +95,30 @@ async function forgetHandle(){
     tx.onabort=()=>reject(tx.error||new Error('Cannot reset old folder handle'));
   });}finally{db.close();}
 }
+function canonicalFamilyVersion(name, token) {
+  const family=String(name).match(/^_RULES_SOLOLAST_(CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)(?:_MODE_[A-Z0-9_]+)?\.md$/);
+  if(!family)return null;
+  const number=String(token||'').trim().match(/^(?:(?:SOLO|CTX|SCRIPT|OP|V)\s*)?(\d{1,5}(?:\.\d{1,5}){0,3})$/i);
+  if(!number)return null;
+  return {CONTEXTUALISATION:'CTX',SCRIPTING:'SCRIPT',RULESOPERATOR:'OP'}[family[1]]+number[1];
+}
+function canonicalHeaderVersion(name,content) {
+  const head=String(content||'').slice(0,16000);
+  const fields=['(?:Mode\\s+)?Version','Nom canonique','Version actuelle'];
+  for(const field of fields){
+    const match=head.match(new RegExp('^\\s*(?:#+\\s*)?(?:\\*\\*)?\\s*'+field+'\\s*(?:\\*\\*)?\\s*[:=]\\s*(?:\\*\\*)?\\s*((?:SOLO|CTX|SCRIPT|OP|V)?\\s*\\d{1,5}(?:\\.\\d{1,5}){0,3})(?![A-Z0-9_.-])','im'));
+    if(match){const version=canonicalFamilyVersion(name,match[1]);if(version)return version;}
+  }
+  return null;
+}
+
 function version(name,content){
+  if(/^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)(?:_MODE_[A-Z0-9_]+)?\.md$/.test(name))return canonicalHeaderVersion(name,content);
   const head=content.slice(0,16000);
+  if(name.includes('_MODE_')){
+    const match=head.match(/^\s*(?:\*\*)?\s*(?:Mode\s+)?Version\s*(?:\*\*)?\s*[:=]\s*(?:\*\*)?\s*([A-Z0-9][A-Z0-9_.-]*\d[A-Z0-9_.-]*|\d)\b/im);
+    if(match)return match[1];
+  }
   for(const p of [
     /^\s*(?:\*\*)?\s*Version\s*(?:\*\*)?\s*[:=]\s*(?:\*\*)?\s*(SOLO\d+|CTX\d+|OP\d+|SCRIPT\d+|V\d+|\d+)\b/im,
     /^\s*(?:\*\*)?\s*Nom canonique\s*(?:\*\*)?\s*[:=]\s*(?:\*\*)?\s*(SOLO\d+|CTX\d+|OP\d+|SCRIPT\d+|V\d+|\d+)\b/im,
@@ -79,30 +132,32 @@ function version(name,content){
   }
   return null;
 }
+const RULE_NAME=/^_RULES_SOLOLAST_[A-Z0-9_]+\.md$/;
 async function enumerate(handle){
   const items=[];
-  for await(const [name,entry] of handle.entries()){
-    if(entry.kind!=='file'||!name.startsWith('_RULES_SOLOLAST_'))continue;
+  const folder=await handle.getDirectoryHandle('SOLOLAST',{create:false});
+  for await(const [name,entry] of folder.entries()){
+    if(entry.kind!=='file'||!RULE_NAME.test(name))continue;
     const f=await entry.getFile();if(!f.size||f.size>800000)continue;
     items.push({name,version:version(name,await f.text()),size:f.size,modified:f.lastModified||0,source:'local'});
   }
   items.sort((a,b)=>a.name.localeCompare(b.name));return items;
 }
 async function report(name,items,permission){
-  msg(`Local repository: ${name}\nPublic SOLO rules: ${items.length}\n\n${items.map(i=>i.name+' · '+(i.version||'?')).join('\n')}\n\nReturning to ChatGPT...`);
+  msg(`Local repository: ${name}\nPublic SOLO rules and modes: ${items.length}\n\n${items.map(i=>i.name+' · '+(i.version||'?')).join('\n')}\n\nReturning to ChatGPT...`);
   if(!Number.isInteger(targetTab)||targetTab<=0)return;
   try{
     await chrome.tabs.sendMessage(targetTab,{type:'SOLO_LOCAL_REPO_UPDATED',name,items:items.map(({content,...metadata})=>metadata),permission});
     await chrome.tabs.update(targetTab,{active:true});
     const current=await chrome.tabs.getCurrent();
     if(current?.id) await chrome.tabs.remove(current.id);
-  }catch(e){msg(`Local repository saved: ${name} (${items.length} public SOLO rule(s)).\nReturn to the ChatGPT tab manually if it is not active.`);}
+  }catch(e){msg(`Local repository saved: ${name} (${items.length} public SOLO rule/mode file(s)).\nReturn to the ChatGPT tab manually if it is not active.`);}
 }
 async function pickFolder(){
   if(choose.disabled)return;
   // Call showDirectoryPicker directly in the user's click handler, before any await.
   if(typeof window.showDirectoryPicker!=='function'){
-    msg('Native folder access is disabled in Brave. Drag your repository folder into the box below (reads root only), or select public rule / mode .md files individually. Private and Auto Inject require live access.');return;
+    msg('Native folder access is disabled in Brave. Drag your repository folder into the box below (reads SOLOLAST only), or select public rule .md files individually. Private and Button Injection require live access.');return;
   }
   choose.disabled=true;
   try{
@@ -134,18 +189,26 @@ async function restoreAccess(){
 }
 choose.addEventListener('click',pickFolder);
 grant.addEventListener('click',restoreAccess);
-// Read only the directory's direct children. Never descend into .git/.private or any subfolder.
+// Read only direct alias files inside the exact SOLOLAST folder; never traverse private or historical folders.
 function readEntryFile(entry){return new Promise((resolve,reject)=>entry.file(resolve,reject));}
 function readDirectoryChunk(reader){return new Promise((resolve,reject)=>reader.readEntries(resolve,reject));}
 async function readDroppedRoot(entry){
   if(!entry?.isDirectory)throw new Error('Drop the repository folder, not a file.');
-  const reader=entry.createReader();
+  const rootReader=entry.createReader();
+  let folder;
+  while(true){
+    const chunk=await readDirectoryChunk(rootReader);if(!chunk.length)break;
+    folder=chunk.find(sub=>sub.isDirectory&&sub.name==='SOLOLAST');
+    if(folder)break;
+  }
+  if(!folder)throw new Error('SOLOLAST folder is missing from dropped repository root.');
+  const reader=folder.createReader();
   const items=[];
   while(true){
     const chunk=await readDirectoryChunk(reader);
     if(!chunk.length)break;
     for(const sub of chunk){
-      if(!sub.isFile || !/^_(?:RULES|MODE)_SOLOLAST_/.test(sub.name))continue;
+      if(!sub.isFile || !RULE_NAME.test(sub.name))continue;
       const file=await readEntryFile(sub);
       if(!file.size || file.size>800000)continue;
       const content=await file.text();
@@ -155,11 +218,11 @@ async function readDroppedRoot(entry){
   items.sort((a,b)=>a.name.localeCompare(b.name));return items;
 }
 async function snapshot(name, items){
-  if(!items.length)throw new Error('No root-level SOLOLAST rule or mode files found.');
+  if(!items.length)throw new Error('No matching SOLOLAST rule files found.');
   // A snapshot takes priority over any previously selected native handle.
   await forgetHandle();
   await chrome.storage.local.remove(AUTO_KEY);
-  await chrome.storage.local.set({[FALLBACK]:{name,items}});
+  await chrome.storage.local.set({[FALLBACK]:{name,items,scope:'SOLOLAST'}});
   await report(name,items.filter(i=>i.name.startsWith('_RULES_SOLOLAST_')),'snapshot');
 }
 window.addEventListener('dragover',e=>{e.preventDefault();});
@@ -179,8 +242,8 @@ droparea.addEventListener('drop',async e=>{
     if(native&&await native.queryPermission({mode:'read'})==='granted'){
       const items=await enumerate(native);await saveHandle(native);await chrome.storage.local.remove(FALLBACK);await report(native.name,items,'granted');return;
     }
-    if(!entry)throw new Error('Folder drag/drop not available: use Select Public Rule / Mode Files.');
-    msg('Reading matching files at repository root only...');
+    if(!entry)throw new Error('Folder drag/drop not available: use Select Public Rule Files.');
+    msg('Reading matching files inside SOLOLAST only...');
     const items=await readDroppedRoot(entry);
     await snapshot(entry.name,items);
   }catch(err){msg(`Local folder selection failed: ${err.message}`);}
@@ -193,7 +256,7 @@ input.addEventListener('change',async()=>{
   try{
     const items=[];
     for(const f of files){
-      if(!/^_(?:RULES|MODE)_SOLOLAST_/.test(f.name) || !f.size || f.size>800000)continue;
+      if(!RULE_NAME.test(f.name) || !f.size || f.size>800000)continue;
       const content=await f.text();
       items.push({name:f.name,version:version(f.name,content),size:f.size,modified:f.lastModified||0,source:'local-snapshot',content});
     }
@@ -214,5 +277,5 @@ input.addEventListener('change',async()=>{
 
 if(typeof window.showDirectoryPicker!=='function'){
   choose.title='Brave native folder API disabled; use drag/drop of repository root or select rule files';
-  msg('Drag your local repository folder into the box above, or select public rule / mode .md files. Private and Auto Inject require live access. No recursive import.');
+  msg('Drag your local repository folder into the box above, or select public rule .md files. Private and Button Injection require live access. No recursive import.');
 }

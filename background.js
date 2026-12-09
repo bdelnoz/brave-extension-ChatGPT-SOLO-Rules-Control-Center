@@ -7,13 +7,44 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V6.0.3
-# Date              : 2026-11-27
+# Version           : V7.6.1
+# Date              : 2026-12-09 03:20:18 +0100
 # Description       : MV3 current-blob CI and GitHub public SOLO services; local-repository browsing remains in the content script via File System Access.
-# Changelog         : V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
+# Changelog         : V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
+#                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
+#                     V7.5.0 - Canonical family versions, GitHub SOLOLAST paths, compact live Local/Remote comparison and dedicated DOC trigger.
+#                     V7.4.2 - Display mode labels without the family prefix; preserve alias identity and version metadata.
+#                     V7.4.1 - Add dedicated local RA Read Aloud injection with mode-scoped replacement and independent status/position.
+#                     V7.4.0 - Restore standalone Modes, migrate local public/CI aliases to SOLOLAST, preserve grouped injection and Generic UI.
+#                     V7.3.13 - Uniform floating trigger status borders for S, CTX, SCR and OPE; preserve independent feedback, injection behavior and Generic UI.
+#                     V7.3.12 - Finish OPE immediately on an observed post-Send submission transition, release the lock and show a green success border.
+#                     V7.3.11 - Replace OPE attachment-name readiness gate with five-second Send retries and stop on submission UI evidence; preserve other triggers.
+#                     V7.3.10 - Fix OPE upload wait across draft DOM whitespace/reflow; require stable enabled Send and preserve all other triggers.
+#                     V7.3.9 - Attach latest local versioned ZIP to the OPE message before its single Send; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.8 - Add dedicated floating OPE Operator injection with independent position; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.7 - Replace only the grouped S preamble with the approved family-scoped, overlay-aware instruction; preserve CTX/SCR and runtime behavior.
+#                     V7.3.6 - Add independent floating CTX and SCR injection buttons with family-specific reset and scoped submitted-state tracking; preserve S and Generic UI.
+#                     V7.3.5 - Fix SPA chat targeting and bounded pre-paste composer/focus recovery; preserve single native paste and Send.
+#                     V7.3.4 - Integrate immutable Generic UI v7.0.3 with host adapter, VIS, remembered modes and Developer splitter.
+#                     V7.3.3 - Disable post-Send acknowledgement; finish immediately after one Send click.
+#                     V7.3.2 - Multi-signal Send acknowledgement; preserve native grouped paste and single Send.
+#                     V7.3.1 - Unified Button Injection; retire Manual Injection and standalone Modes.
+#                     V7.3.0 - One grouped native plain-text paste and Send; remove redundant paste editing command.
+#                     V7.2.9 - Unified plain-text Apply engine; non-blocking paste; new-turn delivery confirmation.
+#                     V7.2.8 - Global Developer DEBUG ON/OFF filter, default OFF, timestamps and standard logs preserved.
+#                     V7.2.7 - Post-paste editor serialization checks, scoped Send readiness and phase diagnostics.
+#                     V7.2.6 - Native browser plain-text paste; exact reset prefix once; no model-facing correlation ID.
+#                     V7.2.5 - Sequential plain-text Button Injection; one complete rule file per message, no attachment or mandatory report.
+#                     V7.2.4 - Add persistent, opt-in Advanced Logging selector in Maxi Developer; preserve grouped injection and report analysis.
+#                     V7.2.3 - Grouped selective RESET + LOAD, correlated delivery, compact final table and advanced diagnostics.
+#                     V7.2.0 - Sequential LOAD/RELOAD, response correlation and diagnostics (historical).
+#                     V7.0.0 - Selective SOLO context reset and selected-set replacement on floating Button Injection.
+#                     V6.0.5 - Enhanced Button Injection loading protocol.
+#                     V6.0.4 - Add independent draggable fluorescent-S current-chat Button Injection trigger.
+#                     V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
 #                     V6.0.2 - New-chat composer isolation and 20-file attachment ceiling.
 #                     V6.0.1 - Restore visible rule checkboxes; no injection logic change.
-#                     V6.0.0 - Local Public/Private/Modes and independent Auto Inject / manual RELOAD.
+#                     V6.0.0 - Local Public/Private/Modes and independent Button Injection / manual RELOAD.
 #                     V5.0.3 - Preserve toolbar click/recovery and one-shot Reload X marker with consistent v5.0.3 metadata.
 #                     V5.0.2 - Generic UI recovery script order and per-tab one-shot Reload X restoration.
 #                     V5.0.1 - Preserve page reload hiding; toolbar recovery opens Mini without moving saved geometry.
@@ -39,14 +70,17 @@
 */
 'use strict';
 
-const VERSION = '6.0.3';
-const CI_RAW_URL = 'https://raw.githubusercontent.com/bdelnoz/regles_contextualisation/main/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
-const CI_API_URL = 'https://api.github.com/repos/bdelnoz/regles_contextualisation/contents/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
+const VERSION = '7.6.1';
+const CI_NAME = '_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
+const CI_RAW_URL = 'https://raw.githubusercontent.com/bdelnoz/regles_contextualisation/main/SOLOLAST/'+CI_NAME;
+const CI_API_ROOT = 'https://api.github.com/repos/bdelnoz/regles_contextualisation/contents/';
+const CI_API_URL = CI_API_ROOT+'SOLOLAST/'+CI_NAME;
 const MAX_CI_BYTES = 30000;
 const REPO_OWNER = 'bdelnoz';
 const REPO_NAME = 'regles_contextualisation';
 const RULE_PREFIX = '_RULES_SOLOLAST_';
 const RULES_ROOT_API = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/contents`;
+const RULES_SOLOLAST_API = RULES_ROOT_API+'/SOLOLAST';
 const MAIN_REF_API = `https://api.github.com/repos/${REPO_OWNER}/${REPO_NAME}/git/ref/heads/main`;
 const MAX_RULE_BYTES = 800000;
 const MAX_RULE_SELECTION = 32;
@@ -60,7 +94,10 @@ const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
 // button press. The API response carries the current blob SHA and file bytes,
 // so the extension does not trust a previously cached raw.githubusercontent.com
 // object. A failed fresh lookup clears the preview and fails closed.
-async function getFreshCI(sender) {
+async function getFreshCI(sender, source='remote') {
+  validateChatGPTSender(sender);
+  if(source==='local') return getLocalCI(sender);
+  if(source!=='remote') throw new Error('Invalid CI source.');
   const sourcePage = sender.url || sender.tab?.url || sender.origin || '';
   if (!isChatGPT(sourcePage)) throw new Error('Requests are allowed only from ChatGPT tabs.');
   const controller = new AbortController();
@@ -69,7 +106,7 @@ async function getFreshCI(sender) {
   const requestUrl = `${CI_API_URL}?ref=main&solo_cache_bust=${encodeURIComponent(cacheBuster)}`;
   try {
     debug('Fetching current SOLOLAST through GitHub Contents API.');
-    const response = await fetch(requestUrl, {
+    const options = {
       method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal,
       headers: {
         'Accept': 'application/vnd.github+json',
@@ -77,7 +114,13 @@ async function getFreshCI(sender) {
         'Cache-Control': 'no-cache, no-store, max-age=0',
         'Pragma': 'no-cache'
       }
-    });
+    };
+    let response = await fetch(requestUrl, options);
+    let resolvedUrl = CI_RAW_URL;
+    if(response.status===404){
+      response=await fetch(`${CI_API_ROOT}${CI_NAME}?ref=main&solo_cache_bust=${encodeURIComponent(cacheBuster)}`,options);
+      resolvedUrl='https://raw.githubusercontent.com/bdelnoz/regles_contextualisation/main/'+CI_NAME;
+    }
     if (!response.ok) throw new Error(`GitHub Contents API returned HTTP ${response.status}`);
     const payload = await response.json();
     if (!payload || payload.type !== 'file' || payload.encoding !== 'base64' || typeof payload.content !== 'string')
@@ -94,7 +137,8 @@ async function getFreshCI(sender) {
     return {
       ok: true,
       text: content,
-      url: CI_RAW_URL,
+      url: resolvedUrl,
+      source: 'remote',
       fetchedAt: new Date().toISOString(),
       sourceVersion: version ? `CI${String(version[1]).padStart(3,'0')}` : null,
       sourceSha: payload.sha,
@@ -144,7 +188,25 @@ function decodeGithubFile(payload, maxBytes, label) {
   return {content, bytes};
 }
 
+function canonicalFamilyVersion(name, token) {
+  const family=String(name).match(/^_RULES_SOLOLAST_(CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)(?:_MODE_[A-Z0-9_]+)?\.md$/);
+  if(!family)return null;
+  const number=String(token||'').trim().match(/^(?:(?:SOLO|CTX|SCRIPT|OP|V)\s*)?(\d{1,5}(?:\.\d{1,5}){0,3})$/i);
+  if(!number)return null;
+  return {CONTEXTUALISATION:'CTX',SCRIPTING:'SCRIPT',RULESOPERATOR:'OP'}[family[1]]+number[1];
+}
+function canonicalHeaderVersion(name,content) {
+  const head=String(content||'').slice(0,16000);
+  const fields=['(?:Mode\\s+)?Version','Nom canonique','Version actuelle'];
+  for(const field of fields){
+    const match=head.match(new RegExp('^\\s*(?:#+\\s*)?(?:\\*\\*)?\\s*'+field+'\\s*(?:\\*\\*)?\\s*[:=]\\s*(?:\\*\\*)?\\s*((?:SOLO|CTX|SCRIPT|OP|V)?\\s*\\d{1,5}(?:\\.\\d{1,5}){0,3})(?![A-Z0-9_.-])','im'));
+    if(match){const version=canonicalFamilyVersion(name,match[1]);if(version)return version;}
+  }
+  return null;
+}
+
 function normalizeRuleVersionToken(name, token) {
+  const canonical=canonicalFamilyVersion(name,token);if(canonical)return canonical;
   const upper = String(token || '').trim().toUpperCase();
   if (!upper) return null;
 
@@ -168,6 +230,7 @@ function normalizeRuleVersionToken(name, token) {
 }
 
 function detectRuleVersion(name, content) {
+  if(/^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)(?:_MODE_[A-Z0-9_]+)?\.md$/.test(name))return canonicalHeaderVersion(name,content);
   const head = content.slice(0,16000);
   const metadataPatterns = [
     /^\s*(?:\*\*)?\s*Version\s*(?:\*\*)?\s*[:=]\s*(?:\*\*)?\s*(SOLO\d+|CTX\d+|OP\d+|SCRIPT\d+|V\d+|\d+)\b/im,
@@ -198,7 +261,7 @@ function validatePublicRuleName(name) {
 async function getRuleAtCommit(name, commitSha) {
   if (!validatePublicRuleName(name)) throw new Error(`Invalid public SOLO rule name: ${String(name)}`);
   const encodedName = encodeURIComponent(name);
-  const payload = await githubJSON(`${RULES_ROOT_API}/${encodedName}?ref=${encodeURIComponent(commitSha)}`, `GitHub rule ${name}`);
+  const payload = await githubJSON(`${RULES_SOLOLAST_API}/${encodedName}?ref=${encodeURIComponent(commitSha)}`, `GitHub rule ${name}`);
   const decoded = decodeGithubFile(payload, MAX_RULE_BYTES, `Public SOLO rule ${name}`);
   return {
     name,
@@ -206,16 +269,17 @@ async function getRuleAtCommit(name, commitSha) {
     sha:payload.sha,
     size:decoded.bytes,
     commitSha,
-    blobUrl:`https://github.com/${REPO_OWNER}/${REPO_NAME}/blob/${commitSha}/${encodedName}`
+    blobUrl:`https://github.com/${REPO_OWNER}/${REPO_NAME}/blob/${commitSha}/SOLOLAST/${encodedName}`
   };
 }
 
-async function listPublicRules(sender) {
+async function listPublicRules(sender, category='public') {
+  if(!['public','modes'].includes(category))throw new Error('Invalid remote category.');
   const commitSha = await getMainCommitSha(sender);
-  const root = await githubJSON(`${RULES_ROOT_API}?ref=${encodeURIComponent(commitSha)}`, 'GitHub repository root');
-  if (!Array.isArray(root)) throw new Error('GitHub repository root did not return a file list.');
+  const root = await githubJSON(`${RULES_SOLOLAST_API}?ref=${encodeURIComponent(commitSha)}`, 'GitHub SOLOLAST directory');
+  if (!Array.isArray(root)) throw new Error('GitHub SOLOLAST directory did not return a file list.');
   const names = root
-    .filter(item => item?.type === 'file' && typeof item.name === 'string' && item.name.startsWith(RULE_PREFIX))
+    .filter(item => item?.type === 'file' && typeof item.name === 'string' && validLocalName(category,item.name))
     .map(item => item.name)
     .sort((a,b)=>a.localeCompare(b));
   const rules = [];
@@ -224,44 +288,34 @@ async function listPublicRules(sender) {
   return {ok:true, rules, commitSha, fetchedAt:new Date().toISOString(), prefix:RULE_PREFIX};
 }
 
-async function preparePublicRules(sender, names) {
-  validateChatGPTSender(sender);
-  if (!Array.isArray(names) || names.length < 1 || names.length > MAX_RULE_SELECTION)
-    throw new Error(`Select between 1 and ${MAX_RULE_SELECTION} public SOLO rules.`);
-  const unique = [...new Set(names)];
-  if (unique.length !== names.length || unique.some(name => !validatePublicRuleName(name)))
-    throw new Error('Invalid or duplicate public SOLO rule selection.');
-  const commitSha = await getMainCommitSha(sender);
-  const rules = [];
-  for (const name of unique) rules.push(await getRuleAtCommit(name, commitSha));
-  debug(`Prepared ${rules.length} public SOLO rule(s) from main ${commitSha.slice(0,12)}.`);
-  return {ok:true, rules, commitSha, fetchedAt:new Date().toISOString()};
-}
-
-// The existing SOLO_PREPARE_PUBLIC_RULES keeps returning metadata only.
-// This additional user-triggered API returns actual immutable-source bytes
-// so ChatGPT receives real .md attachments without needing GitHub DNS itself.
-async function downloadPublicRules(sender,names) {
+async function downloadPublicRules(sender,names,category='public') {
+  if(!['public','modes'].includes(category))throw new Error('Invalid remote category.');
   validateChatGPTSender(sender);
   if (!Array.isArray(names) || names.length<1 || names.length>MAX_RULE_SELECTION)
     throw new Error(`Select between 1 and ${MAX_RULE_SELECTION} public SOLO rules.`);
   const unique=[...new Set(names)];
-  if (unique.length!==names.length || unique.some(name=>!validatePublicRuleName(name)))
+  if (unique.length!==names.length || unique.some(name=>!validLocalName(category,name)))
     throw new Error('Invalid or duplicate GitHub SOLO rule selection.');
   const commitSha=await getMainCommitSha(sender);
   const rules=[];
   let combinedBytes=0;
-  for (const name of unique) {
-    const payload=await githubJSON(`${RULES_ROOT_API}/${encodeURIComponent(name)}?ref=${encodeURIComponent(commitSha)}`,
+  let resolved=unique;
+  if(category==='modes'){
+    const entries=await githubJSON(`${RULES_SOLOLAST_API}?ref=${encodeURIComponent(commitSha)}`,'GitHub SOLOLAST directory');
+    if(!Array.isArray(entries))throw new Error('Invalid GitHub directory listing.');
+    resolved=resolveModeSelections(unique,entries.filter(e=>e?.type==='file'&&validLocalName('modes',e.name)).map(e=>e.name));
+  }
+  for (const name of resolved) {
+    const payload=await githubJSON(`${RULES_SOLOLAST_API}/${encodeURIComponent(name)}?ref=${encodeURIComponent(commitSha)}`,
       `Download selected SOLO rule ${name}`);
     const decoded=decodeGithubFile(payload,MAX_RULE_BYTES,`Download public SOLO rule ${name}`);
     combinedBytes+=decoded.bytes;
-    if (combinedBytes>4*1024*1024) throw new Error('Selected GitHub rule attachments exceed the 4 MiB batch limit.');
+    if (combinedBytes>4*1024*1024) throw new Error('Selected GitHub rule contents exceed the 4 MiB batch limit.');
     rules.push({name,version:detectRuleVersion(name,decoded.content),sha:payload.sha,
       size:decoded.bytes,content:decoded.content,commitSha,
-      blobUrl:`https://github.com/${REPO_OWNER}/${REPO_NAME}/blob/${commitSha}/${encodeURIComponent(name)}`});
+      blobUrl:`https://github.com/${REPO_OWNER}/${REPO_NAME}/blob/${commitSha}/SOLOLAST/${encodeURIComponent(name)}`});
   }
-  debug(`Downloaded ${rules.length} immutable GitHub public rule attachment(s) at ${commitSha.slice(0,12)} (${combinedBytes} bytes).`);
+  debug(`Downloaded ${rules.length} immutable GitHub public rule file(s) at ${commitSha.slice(0,12)} (${combinedBytes} bytes).`);
   return {ok:true,rules,commitSha,fetchedAt:new Date().toISOString(),source:'github-immutable-commit'};
 }
 
@@ -302,7 +356,7 @@ async function injectIntoTab(tabId) {
     delete window.__NOXOZ_SOLO_V600__;
   }});
   await chrome.scripting.insertCSS({target: {tabId}, files: ['ui/generic-ui.css','solo-style.css']});
-  await chrome.scripting.executeScript({target: {tabId}, files: ['ui/generic-ui-config.js','ui/generic-ui.js','content-solo.js']});
+  await chrome.scripting.executeScript({target: {tabId}, files: ['solo-ui-config.js','ui/generic-ui-config.js','ui/generic-ui.js','content-solo.js']});
   debug(`Injected fresh content script into ChatGPT tab ${tabId}`);
 }
 
@@ -515,7 +569,7 @@ async function updateCIInAuthenticatedPage(expectedText) {
 }
 
 let applyingCI = false;
-async function applyAuthenticatedCI(sender, expectedText) {
+async function applyAuthenticatedCI(sender, expectedText, source='remote') {
   if (applyingCI) throw new Error('Another CI update is currently running.');
   if (sender.frameId !== 0 || !Number.isInteger(sender.tab?.id) ||
       !/^https:\/\/chatgpt\.com(?:\/|$)/.test(sender.tab?.url || ''))
@@ -526,7 +580,7 @@ async function applyAuthenticatedCI(sender, expectedText) {
   try {
     // A second mandatory fetch before any account write closes the gap between
     // preview and application. The user must review a changed version first.
-    const latest = await getFreshCI(sender);
+    const latest = await getFreshCI(sender,source);
     if (latest.text !== expectedText)
       return {ok:false,changed:true,latest, error:'SOLOLAST changed since preview. Review the updated CI and click Apply again.'};
     const executions = await chrome.scripting.executeScript({
@@ -600,10 +654,24 @@ function localVersion(name,content) {
 }
 // V6: scoped local discovery. Only the selected category is scanned.
 const LOCAL_CATEGORIES = Object.freeze(['public','private','modes']);
+const MODE_NAME = /^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)_MODE_[A-Z0-9_]+\.md$/;
+function modeAliasIdentity(name){
+  if(!MODE_NAME.test(name))return null;
+  return name.replace(/_MODE_\d+_/,'_MODE_');
+}
+function resolveModeSelections(names,available){
+  const found=names.map(name=>{
+    if(available.includes(name))return name;
+    const matches=available.filter(candidate=>modeAliasIdentity(candidate)===modeAliasIdentity(name));
+    if(matches.length!==1)throw new Error(matches.length?`Ambiguous mode alias: ${name}`:`Mode alias not found in SOLOLAST: ${name}`);
+    return matches[0];
+  });
+  return [...new Set(found)];
+}
 function validLocalName(category,name) {
   if (typeof name !== 'string' || name.length>180 || /[\\/]/.test(name)) return false;
-  if (category==='public') return validatePublicRuleName(name); // preserve v5 public naming
-  if (category==='modes') return /^_MODE_SOLOLAST_[^/]+\.md$/i.test(name);
+  if (category==='public') return validatePublicRuleName(name) && name.endsWith('.md') && !name.includes('_MODE_');
+  if (category==='modes') return MODE_NAME.test(name);
   if (category==='private') return /^_RULES_PRIVATE_[^/]+\.md$/i.test(name);
   return false;
 }
@@ -611,11 +679,17 @@ function validateLocalCategory(category) {
   if (!LOCAL_CATEGORIES.includes(category)) throw new Error('Invalid local category.');
 }
 async function localCategoryDirectory(handle,category) {
-  if(category!=='private') return handle;
-  try { return await handle.getDirectoryHandle('.private',{create:false}); }
+  try { return await handle.getDirectoryHandle(category==='private'?'.private':'SOLOLAST',{create:false}); }
   catch(e) { if(e.name==='NotFoundError') return null; throw e; }
 }
 function localCategoryVersion(category,name,content) {
+  if(category==='public'||category==='modes'){
+    if(/^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)(?:_MODE_[A-Z0-9_]+)?\.md$/.test(name))return canonicalHeaderVersion(name,content);
+  }
+  if(category==='modes'){
+    const match=content.slice(0,16000).match(/^\s*(?:\*\*)?\s*(?:Mode\s+)?Version\s*(?:\*\*)?\s*[:=]\s*(?:\*\*)?\s*([A-Z0-9][A-Z0-9_.-]*\d[A-Z0-9_.-]*|\d)\b/im);
+    if(match)return match[1];
+  }
   return localVersion(name,content) || (category==='private' ? name.match(/_RULES_PRIVATE_(SOLO\d+)_/)?.[1] : null) || null;
 }
 async function localRules(sender,category='public') {
@@ -623,10 +697,11 @@ async function localRules(sender,category='public') {
   const handle = await localGetHandle();
   if (!handle || handle.kind !== 'directory' || await localPermission(handle)!=='granted') {
     const saved = (await chrome.storage.local.get('noxoz_solo_local_fallback_v401')).noxoz_solo_local_fallback_v401;
-    if (saved?.items && category!=='private') return {ok:true,name:saved.name,permission:'snapshot',items:saved.items.filter(item=>validLocalName(category,item.name)).map(({content,...metadata})=>metadata)};
+    if (saved?.items && saved.scope==='SOLOLAST' && category!=='private') return {ok:true,name:saved.name,permission:'snapshot',items:saved.items.filter(item=>validLocalName(category,item.name)).map(({content,...metadata})=>({...metadata,version:typeof content==='string'?localCategoryVersion(category,metadata.name,content):canonicalFamilyVersion(metadata.name,metadata.version)||metadata.version}))};
     return {ok:false,needsPermission:true,error:category==='private'?'Private rules require live read access to the selected repository.':'Select or restore live local repository read access first.'};
   }
   const dir=await localCategoryDirectory(handle,category),items=[];
+  if(!dir && category!=='private') throw new Error('SOLOLAST folder is missing from the selected repository root.');
   if(dir) for await(const [name,entry] of dir.entries()) {
     if(entry.kind!=='file' || !validLocalName(category,name)) continue;
     const file=await entry.getFile();
@@ -636,9 +711,22 @@ async function localRules(sender,category='public') {
   items.sort((a,b)=>a.name.localeCompare(b.name));
   return {ok:true,name:handle.name,permission:'granted',items};
 }
-// Auto Inject requires a live handle, never a cached snapshot. Private contents
+// Button Injection requires a live handle, never a cached snapshot. Private contents
 // are read only for explicitly selected files and are never saved in storage.
-async function prepareLocalRules(sender,names,category='public',liveOnly=false) {
+async function getLocalCI(sender) {
+  validateChatGPTSender(sender);
+  const handle=await localGetHandle();
+  if(handle?.kind!=='directory'||await localPermission(handle)!=='granted') throw new Error('Live local repository read access is required for CI.');
+  const folder=await localCategoryDirectory(handle,'public');
+  if(!folder)throw new Error('SOLOLAST folder is missing.');
+  const file=await (await folder.getFileHandle(CI_NAME,{create:false})).getFile();
+  if(!file.size||file.size>MAX_CI_BYTES)throw new Error('Invalid local CI file size.');
+  const content=new TextDecoder('utf-8',{fatal:true}).decode(await file.arrayBuffer());
+  if(!content.trim())throw new Error('Local CI file is empty.');
+  const version=content.match(/(?:CUSTOM INSTRUCTIONS\s+SOLO|\bCI)\s*0*(\d{1,5})\b/i);
+  return {ok:true,text:content,url:'SOLOLAST/'+CI_NAME,source:'local',sourceVersion:version?'CI'+version[1].padStart(3,'0'):null,fetchedAt:new Date().toISOString(),cacheAge:null,sourceTransport:'local-live'};
+}
+async function prepareLocalRules(sender,names,category='public') {
   validateChatGPTSender(sender); validateLocalCategory(category);
   if (!Array.isArray(names) || !names.length || names.length>MAX_RULE_SELECTION ||
       new Set(names).size!==names.length || names.some(name=>!validLocalName(category,name)))
@@ -649,7 +737,13 @@ async function prepareLocalRules(sender,names,category='public',liveOnly=false) 
   if(native) {
     const dir=await localCategoryDirectory(handle,category);
     if(!dir) throw new Error('Local category folder is missing.');
-    for(const name of names) {
+    let resolved=names;
+    if(category==='modes'){
+      const available=[];
+      for await(const [name,entry] of dir.entries())if(entry.kind==='file'&&validLocalName('modes',name))available.push(name);
+      resolved=resolveModeSelections(names,available);
+    }
+    for(const name of resolved) {
       const file=await (await dir.getFileHandle(name,{create:false})).getFile();
       if(!file.size || file.size>MAX_LOCAL_FILE_BYTES) throw new Error(`Invalid local file size: ${name}`);
       const content=await file.text();
@@ -658,17 +752,137 @@ async function prepareLocalRules(sender,names,category='public',liveOnly=false) 
     }
     return {ok:true,rules,source:'local-live'};
   }
-  if(liveOnly || category==='private') throw new Error('Live repository read access is required. Open the folder selector to restore permission.');
-  const saved=(await chrome.storage.local.get('noxoz_solo_local_fallback_v401')).noxoz_solo_local_fallback_v401;
-  if(!saved?.items) throw new Error('Local repo access not granted. Select the folder again.');
-  for(const name of names) {
-    const rule=saved.items.find(item=>item.name===name && item.source==='local-snapshot');
-    if(!rule || typeof rule.content!=='string' || !rule.content.trim()) throw new Error(`Local snapshot missing ${name}. Reselect the repository.`);
-    const size=new TextEncoder().encode(rule.content).length;
-    if(size>MAX_LOCAL_FILE_BYTES) throw new Error(`Local file is too large: ${name}`);
-    rules.push({name,version:localCategoryVersion(category,name,rule.content),size,modified:rule.modified||0,source:'local-snapshot',category,content:rule.content});
+  throw new Error('Live repository read access is required. Open the folder selector to restore permission.');
+}
+
+// Compare the three canonical aliases independently, from fresh live sources only.
+const COMPARE_PUBLIC_NAMES=Object.freeze(['_RULES_SOLOLAST_CONTEXTUALISATION.md','_RULES_SOLOLAST_SCRIPTING.md','_RULES_SOLOLAST_RULESOPERATOR.md']);
+async function comparePublicVersions(sender){
+  validateChatGPTSender(sender);
+  const capture=async callback=>{try{return {version:await callback(),error:null};}catch(e){return {version:null,error:String(e.message||e)};}};
+  const local=async()=>{
+    let folder;
+    try{
+      const handle=await localGetHandle();
+      if(handle?.kind!=='directory'||await localPermission(handle)!=='granted')throw new Error('Live local repository read access required.');
+      folder=await localCategoryDirectory(handle,'public');if(!folder)throw new Error('Local SOLOLAST folder missing.');
+    }catch(e){return COMPARE_PUBLIC_NAMES.map(()=>({version:null,error:String(e.message||e)}));}
+    return Promise.all(COMPARE_PUBLIC_NAMES.map(name=>capture(async()=>{
+      const file=await (await folder.getFileHandle(name,{create:false})).getFile();
+      if(!file.size||file.size>MAX_LOCAL_FILE_BYTES)throw new Error('Invalid local file size.');
+      const version=canonicalHeaderVersion(name,await file.text());
+      if(!version)throw new Error('Version header unavailable or invalid.');
+      return version;
+    })));
+  };
+  const remote=async()=>{
+    let commit;
+    try{commit=await getMainCommitSha(sender);}
+    catch(e){return COMPARE_PUBLIC_NAMES.map(()=>({version:null,error:String(e.message||e)}));}
+    return Promise.all(COMPARE_PUBLIC_NAMES.map(name=>capture(async()=>{
+      const rule=await getRuleAtCommit(name,commit);
+      if(!rule.version)throw new Error('Version header unavailable or invalid.');
+      return rule.version;
+    })));
+  };
+  const [l,r]=await Promise.all([local(),remote()]);
+  return {ok:true,rows:COMPARE_PUBLIC_NAMES.map((name,i)=>({name,local:l[i],remote:r[i]})),checkedAt:new Date().toISOString()};
+}
+// Compare the union of canonical mode aliases; independently report missing or unreadable sources.
+async function compareModeVersions(sender){
+  validateChatGPTSender(sender);
+  const local=new Map(),remote=new Map();
+  let localError=null,remoteError=null;
+  const capture=async callback=>{try{const version=await callback();if(!version)throw new Error('Version header unavailable or invalid.');return {version,error:null};}catch(e){return {version:null,error:String(e.message||e)};}};
+  await Promise.all([
+    (async()=>{try{
+      const handle=await localGetHandle();
+      if(handle?.kind!=='directory'||await localPermission(handle)!=='granted')throw new Error('Live local repository read access required.');
+      const dir=await localCategoryDirectory(handle,'modes');
+      if(!dir)throw new Error('Local SOLOLAST folder missing.');
+      for await(const [name,entry] of dir.entries()){
+        if(entry.kind!=='file'||!validLocalName('modes',name))continue;
+        local.set(name,await capture(async()=>{const file=await entry.getFile();if(!file.size||file.size>MAX_LOCAL_FILE_BYTES)throw new Error('Invalid local file size.');return canonicalHeaderVersion(name,await file.text());}));
+      }
+    }catch(e){localError=String(e.message||e);}})(),
+    (async()=>{try{
+      const commit=await getMainCommitSha(sender);
+      const entries=await githubJSON(`${RULES_SOLOLAST_API}?ref=${encodeURIComponent(commit)}`,'GitHub SOLOLAST directory');
+      if(!Array.isArray(entries))throw new Error('Invalid GitHub directory listing.');
+      for(const entry of entries){
+        if(entry?.type!=='file'||!validLocalName('modes',entry.name))continue;
+        remote.set(entry.name,await capture(async()=>(await getRuleAtCommit(entry.name,commit)).version));
+      }
+    }catch(e){remoteError=String(e.message||e);}})()
+  ]);
+  const names=[...new Set([...local.keys(),...remote.keys()])].sort((a,b)=>a.localeCompare(b));
+  return {ok:true,rows:names.map(name=>({name,local:local.get(name)||{version:null,error:localError||'Alias missing locally.'},remote:remote.get(name)||{version:null,error:remoteError||'Alias missing on GitHub.'}})),localError,remoteError,checkedAt:new Date().toISOString()};
+}
+// Resolve only the requested current document mode, without reading unrelated files.
+const READ_ALOUD_MODE_NAME = /^_RULES_SOLOLAST_CONTEXTUALISATION_MODE_(?:\d+_)?READ_ALOUD\.md$/;
+const DOCUMENT_MODE_NAME = /^_RULES_SOLOLAST_CONTEXTUALISATION_MODE_(?:\d+_)?(?:(?:(?:CREATION|PRODUCTION|GENERATION)_(?:DE_|DES_)?)?(?:DOCUMENTS?|DOCUMENTAIRE|DOCUMENTATION|BUREAUTIQUE)(?:_(?:CREATION|PRODUCTION|GENERATION|PDF|MARKDOWN|DOCX|WORD|MD|ET|AND|DE|DES|FORMATS?|BUREAUTIQUES?))*|DOCUMENT_CREATION_PDF_DOCX_MD|CREATION_(?:PDF|MARKDOWN|DOCX|WORD)(?:_(?:PDF|MARKDOWN|DOCX|WORD|MD|ET|AND))*)\.md$/;
+async function resolveDocumentMode(sender,source='local'){
+  return resolveDedicatedMode(sender,source,'DOC');
+}
+async function resolveDedicatedMode(sender,source='local',family='DOC'){
+  validateChatGPTSender(sender);
+  if(!['RA','DOC'].includes(family))throw new Error('Invalid dedicated mode.');
+  const matcher=family==='RA'?READ_ALOUD_MODE_NAME:DOCUMENT_MODE_NAME;
+  const label=family==='RA'?'Read Aloud':'Document';
+  if(source==='remote'){
+    const commit=await getMainCommitSha(sender);
+    const entries=await githubJSON(`${RULES_SOLOLAST_API}?ref=${encodeURIComponent(commit)}`,'GitHub SOLOLAST directory');
+    if(!Array.isArray(entries))throw new Error('Invalid GitHub directory listing.');
+    const names=entries.filter(e=>e?.type==='file'&&matcher.test(e.name)).map(e=>e.name);
+    if(names.length!==1)throw new Error(names.length?`Several remote ${label} aliases found; ${family} requires exactly one.`:`Remote ${label} mode SOLOLAST alias not found.`);
+    return {ok:true,name:names[0]};
   }
-  return {ok:true,rules,source:'local-snapshot'};
+  if(source!=='local')throw new Error('Invalid mode source.');
+  const handle=await localGetHandle();
+  if(handle?.kind!=='directory'||await localPermission(handle)!=='granted')throw new Error(`Live local repository read access required for ${family}.`);
+  const folder=await localCategoryDirectory(handle,'modes');
+  if(!folder)throw new Error('Local SOLOLAST folder missing.');
+  const names=[];
+  for await(const [name,entry] of folder.entries())if(entry.kind==='file'&&matcher.test(name))names.push(name);
+  if(names.length!==1)throw new Error(names.length?`Several ${label} aliases found; ${family} requires exactly one.`:`${label} mode SOLOLAST alias not found.`);
+  return {ok:true,name:names[0]};
+}
+
+// OPE only: read the newest matching archive from the live, selected root.
+// The IPC bound leaves room for base64/JSON under Chromium's message size limit.
+// No archive content is persisted, unpacked, logged or sent to GitHub.
+const MAX_OPE_ZIP_BYTES=32*1024*1024;
+async function newestOpeArchive(handle){
+  let newest=null;
+  for await(const [name,entry] of handle.entries()){
+    if(entry.kind!=='file'||!/^regles_contextualisation_.+\.zip$/.test(name))continue;
+    const file=await entry.getFile();
+    if(!newest||file.lastModified>newest.lastModified||(file.lastModified===newest.lastModified&&file.name>newest.name))newest=file;
+  }
+  if(!newest)throw new Error('No regles_contextualisation_*.zip in the selected local root.');
+  if(!newest.size||newest.size>MAX_OPE_ZIP_BYTES)throw new Error('Selected ZIP is empty or exceeds the 32 MiB transfer limit.');
+  return newest;
+}
+async function prepareOpeArchive(sender,href){
+  validateChatGPTSender(sender);
+  if(sender.frameId!==0||!Number.isInteger(sender.tab?.id)||!sender.documentId||!isChatGPT(sender.url)||!isChatGPT(href)||new URL(sender.url).origin!==new URL(href).origin)throw new Error('OPE ZIP requires the originating ChatGPT top-level document.');
+  const verify=async()=>{
+    const tab=await chrome.tabs.get(sender.tab.id),win=await chrome.windows.get(tab.windowId);
+    if(!tab.active||!win.focused)throw new Error('Originating ChatGPT tab/window lost focus.');
+    const [result]=await chrome.scripting.executeScript({target:{tabId:sender.tab.id,documentIds:[sender.documentId]},args:[href],func:url=>location.href===url&&document.hasFocus()&&document.visibilityState==='visible'});
+    if(result?.frameId!==0||result.documentId!==sender.documentId||result.result!==true)throw new Error('Originating ChatGPT document or route changed.');
+  };
+  await verify();
+  const handle=await localGetHandle();
+  if(handle?.kind!=='directory'||await localPermission(handle)!=='granted')throw new Error('Live local folder permission is required for OPE ZIP. Restore it using the folder selector.');
+  const file=await newestOpeArchive(handle),bytes=new Uint8Array(await file.arrayBuffer());
+  if(bytes.length!==file.size)throw new Error('ZIP read incomplete.');
+  // Avoid spreading a full archive onto the JS call stack.
+  const blocks=[];
+  for(let i=0;i<bytes.length;i+=16384)blocks.push(String.fromCharCode(...bytes.subarray(i,i+16384)));
+  const base64=btoa(blocks.join(''));
+  await verify();
+  return {ok:true,name:file.name,size:file.size,modified:file.lastModified,base64};
 }
 
 async function openLocalPicker(sender) {
@@ -680,8 +894,90 @@ async function openLocalPicker(sender) {
   return {ok:true,pickerTabId:tab.id};
 }
 
+// V7.2.6: one narrowly scoped native plain-text paste per explicit green S step.
+// No rule text is passed to the debugger worker. No remote writes or network calls.
+const nativePasteTabs=new Set();
+async function nativePlainPaste(sender,message){
+  const tabId=sender.tab?.id,href=message.href,token=message.token,documentId=sender.documentId;
+  // MessageSender.url can describe the original document before SPA navigation.
+  // Authenticate the sender by origin/frame/document, then verify the LIVE route.
+  if(!Number.isInteger(tabId))throw new Error('NATIVE_TARGET: missing originating tab ID.');
+  if(sender.frameId!==0)throw new Error('NATIVE_TARGET: sender is not the top frame.');
+  if(!isChatGPT(sender.url)||!isChatGPT(href)||new URL(sender.url).origin!==new URL(href).origin)throw new Error('NATIVE_TARGET: invalid or mismatched ChatGPT origin.');
+  if(typeof documentId!=='string'||!documentId)throw new Error('NATIVE_TARGET: missing originating document ID.');
+  if(typeof token!=='string'||!/^[a-f0-9-]{36}$/i.test(token))throw new Error('NATIVE_TARGET: invalid composer marker.');
+  if(nativePasteTabs.size)throw new Error('Native paste already running.');
+  nativePasteTabs.add(tabId);
+  const target={tabId};let attached=false,phase='VERIFY_TARGET';
+  try{
+    const verify=async()=>{
+      const tab=await chrome.tabs.get(tabId);
+      const win=await chrome.windows.get(tab.windowId);
+      if(!tab.active||!win.focused)throw new Error('Originating ChatGPT tab/window lost focus.');
+      // Do not trust a stale sender.url or tab.url path: target the actual sender
+      // document, and compare the live route and per-operation marker there.
+      const [check]=await chrome.scripting.executeScript({target:{tabId,documentIds:[documentId]},args:[token,href],func:(marker,url)=>{
+        if(location.href!==url)return 'ROUTE_CHANGED';
+        if(!document.hasFocus()||document.visibilityState!=='visible')return 'DOCUMENT_NOT_FOCUSED';
+        const nodes=[...document.querySelectorAll('[data-noxoz-native-paste]')].filter(n=>n.getAttribute('data-noxoz-native-paste')===marker);
+        if(nodes.length!==1)return 'MARKER_MISSING';
+        const node=nodes[0];
+        if(!node.isConnected||!node.getClientRects().length||!(node.isContentEditable||node instanceof HTMLTextAreaElement)||node.closest('[role="dialog"]'))return 'COMPOSER_INVALID';
+        if((node.value||node.innerText||node.textContent||'').trim())return 'COMPOSER_NOT_EMPTY';
+        return document.activeElement===node?'OK':'COMPOSER_NOT_FOCUSED';
+      }});
+      if(check?.frameId!==0||check?.documentId!==documentId)throw new Error('Originating document changed.');
+      if(check.result!=='OK')throw new Error(`Native paste target: ${check.result||'UNKNOWN'}`);
+    };
+    await verify();
+    phase='DEBUGGER_ATTACH';await chrome.debugger.attach(target,'1.3');attached=true;
+    phase='VERIFY_FOCUSED_TARGET';await verify();
+    const key={modifiers:10,key:'V',code:'KeyV',windowsVirtualKeyCode:86,nativeVirtualKeyCode:86};
+    // V7.3.0: dispatch only Ctrl+Shift+V (Control=2, Shift=8).
+    // The old explicit editing command could execute an additional paste alongside
+    // the shortcut's own default action (duplicate corpus observed in V7.2.9).
+    // Historical keydown: {type:'rawKeyDown',...key,commands:['PasteAndMatchStyle']}
+    phase='KEY_DOWN';await chrome.debugger.sendCommand(target,'Input.dispatchKeyEvent',{type:'rawKeyDown',...key});
+    phase='KEY_UP';await chrome.debugger.sendCommand(target,'Input.dispatchKeyEvent',{type:'keyUp',...key});
+    return {ok:true};
+  }catch(error){
+    // Only explicit pre-key focus/marker failures are eligible for recovery.
+    // No retry after an attempted keydown, a transport error or a detach failure.
+    const retryable=['VERIFY_TARGET','VERIFY_FOCUSED_TARGET'].includes(phase)&&/^Native paste target: (COMPOSER_NOT_FOCUSED|MARKER_MISSING)$/.test(error.message);
+    return {ok:false,retryable,error:`${phase}: ${error.message}`};
+  }finally{
+    try{if(attached)await chrome.debugger.detach(target);}
+    catch(error){debug('Native paste debugger detach:',error.message);throw new Error(`DEBUGGER_DETACH (after ${phase}): ${error.message}`);}
+    finally{nativePasteTabs.delete(tabId);}
+  }
+}
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if(message?.type==='SOLO_NATIVE_PLAIN_PASTE'){
+    nativePlainPaste(sender,message).then(sendResponse).catch(error=>sendResponse({ok:false,error:String(error.message||error)}));
+    return true;
+  }
+
   if (!message || typeof message !== 'object') return false;
+  if(['SOLO_UI_TAB_GET','SOLO_UI_TAB_SET'].includes(message.type)){
+    (async()=>{
+      validateChatGPTSender(sender);const id=sender.tab?.id;if(!Number.isInteger(id))throw new Error('Missing tab ID.');
+      const key=`noxoz.solo.uiTab:${id}`;
+      if(message.type==='SOLO_UI_TAB_GET')return {ok:true,...(await chrome.storage.session.get(key))[key]};
+      if(!['button','mini','maxiUser','maxiDev'].includes(message.mode))throw new Error('Invalid UI mode.');
+      await chrome.storage.session.set({[key]:{mode:message.mode,visible:message.visible===true}});return {ok:true};
+    })().then(sendResponse).catch(e=>sendResponse({ok:false,error:e.message}));return true;
+  }
+  if(message.type==='SOLO_LOCAL_REPO_CLEAR'){
+    (async()=>{
+      validateChatGPTSender(sender);const db=await localDB();
+      try{await new Promise((resolve,reject)=>{const tx=db.transaction(LOCAL_STORE,'readwrite');tx.objectStore(LOCAL_STORE).delete(LOCAL_HANDLE_KEY);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||new Error('Clear aborted'));});}finally{db.close();}
+      await chrome.storage.local.remove('noxoz_solo_local_fallback_v401');
+      for(const tab of await chrome.tabs.query({url:['https://chatgpt.com/*','https://chat.openai.com/*']})){
+        if(tab.id!==sender.tab?.id)chrome.tabs.sendMessage(tab.id,{type:'SOLO_LOCAL_REPO_UPDATED',name:null,permission:'none',items:[]}).catch(()=>{});
+      }
+      return {ok:true};
+    })().then(sendResponse).catch(e=>sendResponse({ok:false,error:e.message}));return true;
+  }
   if (message.type === 'SOLO_OPEN_LOCAL_REPO_PICKER') {
     openLocalPicker(sender).then(sendResponse)
       .catch(e=>sendResponse({ok:false,error:e.message}));
@@ -697,33 +993,44 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .catch(e=>sendResponse({ok:false,error:e.message}));
     return true;
   }
+  if(message.type==='SOLO_PREPARE_OPE_ZIP'){
+    prepareOpeArchive(sender,message.href).then(sendResponse).catch(e=>sendResponse({ok:false,error:e.message}));
+    return true;
+  }
   if (message.type === 'SOLO_PREPARE_LOCAL_RULES') {
-    prepareLocalRules(sender,message.names,message.category,message.liveOnly===true).then(sendResponse)
+    prepareLocalRules(sender,message.names,message.category).then(sendResponse)
       .catch(e=>sendResponse({ok:false,error:e.message}));
     return true;
   }
   if (message.type === 'SOLO_GET_CI') {
-    getFreshCI(sender).then(sendResponse)
+    getFreshCI(sender,message.source).then(sendResponse)
       .catch(error => {debug('CI fetch failed:', error.message);sendResponse({ok:false,error:String(error.message || error)});});
     return true;
   }
   if (message.type === 'SOLO_APPLY_CI_SESSION') {
-    applyAuthenticatedCI(sender, message.expectedText).then(sendResponse)
+    applyAuthenticatedCI(sender, message.expectedText,message.source).then(sendResponse)
       .catch(error => sendResponse({ok:false,error:String(error.message || error)}));
     return true;
   }
+  if(message.type==='SOLO_COMPARE_MODE_VERSIONS'){
+    compareModeVersions(sender).then(sendResponse).catch(e=>sendResponse({ok:false,error:String(e.message||e)}));return true;
+  }
+  if(message.type==='SOLO_COMPARE_PUBLIC_VERSIONS'){
+    comparePublicVersions(sender).then(sendResponse).catch(e=>sendResponse({ok:false,error:String(e.message||e)}));return true;
+  }
+  if(message.type==='SOLO_RESOLVE_DEDICATED_MODE'){
+    resolveDedicatedMode(sender,message.source??'local',message.family).then(sendResponse).catch(e=>sendResponse({ok:false,error:String(e.message||e)}));return true;
+  }
+  if(message.type==='SOLO_RESOLVE_DOCUMENT_MODE'){
+    resolveDocumentMode(sender,message.source??'local').then(sendResponse).catch(e=>sendResponse({ok:false,error:String(e.message||e)}));return true;
+  }
   if (message.type === 'SOLO_LIST_PUBLIC_RULES') {
-    listPublicRules(sender).then(sendResponse)
+    listPublicRules(sender,message.category??'public').then(sendResponse)
       .catch(error => {debug('Public SOLO discovery failed:', error.message);sendResponse({ok:false,error:String(error.message || error)});});
     return true;
   }
-  if (message.type === 'SOLO_PREPARE_PUBLIC_RULES') {
-    preparePublicRules(sender, message.names).then(sendResponse)
-      .catch(error => {debug('Public SOLO preparation failed:', error.message);sendResponse({ok:false,error:String(error.message || error)});});
-    return true;
-  }
   if (message.type === 'SOLO_DOWNLOAD_PUBLIC_RULES') {
-    downloadPublicRules(sender,message.names).then(sendResponse)
+    downloadPublicRules(sender,message.names,message.category??'public').then(sendResponse)
       .catch(error => {debug('Public SOLO download failed:',error.message);sendResponse({ok:false,error:String(error.message||error)});});
     return true;
   }
@@ -776,3 +1083,5 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
   return false;
 });
+
+chrome.tabs.onRemoved.addListener(tabId=>{chrome.storage.session.remove(`noxoz.solo.uiTab:${tabId}`).catch(()=>{});});

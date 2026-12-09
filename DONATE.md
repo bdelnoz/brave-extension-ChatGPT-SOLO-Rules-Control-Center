@@ -8,10 +8,38 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V6.0.3
-# Date              : 2026-11-27
+# Version           : V7.6.1
+# Date              : 2026-12-09 03:20:18 +0100
 # Short Description : Support link
-# Change History    : V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
+# Change History    : V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
+#                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
+#                     V7.5.0 - Canonical family versions, GitHub SOLOLAST paths, compact live Local/Remote comparison and dedicated DOC trigger.
+#                     V7.4.2 - Display mode labels without the family prefix; preserve alias identity and version metadata.
+#                     V7.4.1 - Add dedicated local RA Read Aloud injection with mode-scoped replacement and independent status/position.
+#                     V7.4.0 - Restore standalone Modes, migrate local public/CI aliases to SOLOLAST, preserve grouped injection and Generic UI.
+#                     V7.3.13 - Uniform floating trigger status borders for S, CTX, SCR and OPE; preserve independent feedback, injection behavior and Generic UI.
+#                     V7.3.12 - Finish OPE immediately on an observed post-Send submission transition, release the lock and show a green success border.
+#                     V7.3.11 - Replace OPE attachment-name readiness gate with five-second Send retries and stop on submission UI evidence; preserve other triggers.
+#                     V7.3.10 - Fix OPE upload wait across draft DOM whitespace/reflow; require stable enabled Send and preserve all other triggers.
+#                     V7.3.9 - Attach latest local versioned ZIP to the OPE message before its single Send; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.8 - Add dedicated floating OPE Operator injection with independent position; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.7 - Replace only the grouped S preamble with the approved family-scoped, overlay-aware instruction; preserve CTX/SCR and runtime behavior.
+#                     V7.3.6 - Add independent floating CTX and SCR injection buttons with family-specific reset and scoped submitted-state tracking; preserve S and Generic UI.
+#                     V7.3.5 - Fix SPA chat targeting and bounded pre-paste composer/focus recovery; preserve single native paste and Send.
+#                     V7.3.4 - Integrate immutable Generic UI v7.0.3 with host adapter, VIS, remembered modes and Developer splitter.
+#                     V7.3.3 - Disable post-Send acknowledgement; finish immediately after one Send click.
+#                     V7.3.2 - Multi-signal Send acknowledgement; preserve native grouped paste and single Send.
+#                     V7.3.1 - Unified Button Injection; retire Manual Injection and standalone Modes.
+#                     V7.3.0 - One grouped native plain-text paste and Send; remove redundant paste editing command.
+#                     V7.2.6 - Native browser plain-text paste; exact reset prefix once; no model-facing correlation ID.
+#                     V7.2.5 - Sequential plain-text Button Injection; one complete rule file per message, no attachment or mandatory report.
+#                     V7.2.4 - Add persistent, opt-in Advanced Logging selector in Maxi Developer; preserve grouped injection and report analysis.
+#                     V7.2.3 - Grouped selective RESET + LOAD, correlated delivery, compact final table and advanced diagnostics.
+#                     V7.2.0 - Sequential LOAD/RELOAD, response correlation and diagnostics (historical).
+#                     V7.0.0 - Selective SOLO context reset and selected-set replacement on floating Button Injection.
+#                     V6.0.5 - Enhanced Button Injection loading protocol.
+#                     V6.0.4 - Button Injection via independent floating green S; remove automatic new-chat detection.
+#                     V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
 #                     V6.0.2 - New-chat composer isolation and 20-file attachment ceiling.
 #                     V6.0.1 - Restore visible rule checkboxes; no injection logic change.
 #                     V6.0.0 (2026-11-27) - Local Private/Modes and per-category Auto Inject / manual RELOAD.
@@ -51,3 +79,12 @@ The extension keeps the same optional Stripe support link used by the reference 
 - Mini: compact Support button at the bottom.
 
 The donation destination is unchanged in V4.0.0. The extension does not process or store payment information.
+
+
+## v7.6.1 — Numbered SOLOLAST aliases (2026-12-09 03:20:18 +0100)
+
+Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering. RA targets READ_ALOUD; DOC targets DOCUMENT_CREATION_PDF_DOCX_MD and never DOCUMENT_CREATION_GENERIC. The optional numeric prefix is not a version. Local and GitHub use the same aliases and no root fallback. Existing unnumbered selections resolve uniquely to their current alias; ambiguities fail closed.
+
+## v7.6.0
+
+Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.

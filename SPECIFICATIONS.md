@@ -8,10 +8,41 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V6.0.3
-# Date              : 2026-11-27
+# Version           : V7.6.1
+# Date              : 2026-12-09 03:20:18 +0100
 # Short Description : Approved functional and technical specifications — v6.0.0
-# Change History    : V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
+# Change History    : V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
+#                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
+#                     V7.5.0 - Canonical family versions, GitHub SOLOLAST paths, compact live Local/Remote comparison and dedicated DOC trigger.
+#                     V7.4.2 - Display mode labels without the family prefix; preserve alias identity and version metadata.
+#                     V7.4.1 - Add dedicated local RA Read Aloud injection with mode-scoped replacement and independent status/position.
+#                     V7.4.0 - Restore standalone Modes, migrate local public/CI aliases to SOLOLAST, preserve grouped injection and Generic UI.
+#                     V7.3.13 - Uniform floating trigger status borders for S, CTX, SCR and OPE; preserve independent feedback, injection behavior and Generic UI.
+#                     V7.3.12 - Finish OPE immediately on an observed post-Send submission transition, release the lock and show a green success border.
+#                     V7.3.11 - Replace OPE attachment-name readiness gate with five-second Send retries and stop on submission UI evidence; preserve other triggers.
+#                     V7.3.10 - Fix OPE upload wait across draft DOM whitespace/reflow; require stable enabled Send and preserve all other triggers.
+#                     V7.3.9 - Attach latest local versioned ZIP to the OPE message before its single Send; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.8 - Add dedicated floating OPE Operator injection with independent position; preserve S, CTX, SCR and Generic UI.
+#                     V7.3.7 - Replace only the grouped S preamble with the approved family-scoped, overlay-aware instruction; preserve CTX/SCR and runtime behavior.
+#                     V7.3.6 - Add independent floating CTX and SCR injection buttons with family-specific reset and scoped submitted-state tracking; preserve S and Generic UI.
+#                     V7.3.5 - Fix SPA chat targeting and bounded pre-paste composer/focus recovery; preserve single native paste and Send.
+#                     V7.3.4 - Integrate immutable Generic UI v7.0.3 with host adapter, VIS, remembered modes and Developer splitter.
+#                     V7.3.3 - Disable post-Send acknowledgement; finish immediately after one Send click.
+#                     V7.3.2 - Multi-signal Send acknowledgement; preserve native grouped paste and single Send.
+#                     V7.3.1 - Unified Button Injection; retire Manual Injection and standalone Modes.
+#                     V7.3.0 - One grouped native plain-text paste and Send; remove redundant paste editing command.
+#                     V7.2.9 - Unified plain-text Apply engine; non-blocking paste; new-turn delivery confirmation.
+#                     V7.2.8 - Global Developer DEBUG ON/OFF filter, default OFF, timestamps and standard logs preserved.
+#                     V7.2.7 - Post-paste editor serialization checks, scoped Send readiness and phase diagnostics.
+#                     V7.2.6 - Native browser plain-text paste; exact reset prefix once; no model-facing correlation ID.
+#                     V7.2.5 - Sequential plain-text Button Injection; one complete rule file per message, no attachment or mandatory report.
+#                     V7.2.4 - Add persistent, opt-in Advanced Logging selector in Maxi Developer; preserve grouped injection and report analysis.
+#                     V7.2.3 - Grouped selective RESET + LOAD, correlated delivery, compact final table and advanced diagnostics.
+#                     V7.2.0 - Sequential LOAD/RELOAD, response correlation and diagnostics.
+#                     V7.0.0 - Selective SOLO context reset and selected-set replacement on floating Button Injection.
+#                     V6.0.5 - Enhanced Button Injection loading protocol.
+#                     V6.0.4 - Button Injection via independent floating green S; remove automatic new-chat detection.
+#                     V6.0.3 - Verify logical new-chat transitions with reused SPA composers; add waiting diagnostics.
 #                     V6.0.2 - New-chat composer isolation and 20-file attachment ceiling.
 #                     V6.0.1 - Restore visible rule checkboxes; no injection logic change.
 #                     V6.0.0 (2026-11-27) - Local Private/Modes and per-category Auto Inject / manual RELOAD.
@@ -40,7 +71,41 @@
 ################################################################################
 -->
 
-# NoXoZ SOLO Control Center — Specifications v6.0.3
+## v7.6.1 — Numbered SOLOLAST aliases (2026-12-09 03:20:18 +0100)
+
+Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering. RA targets READ_ALOUD; DOC targets DOCUMENT_CREATION_PDF_DOCX_MD and never DOCUMENT_CREATION_GENERIC. The optional numeric prefix is not a version. Local and GitHub use the same aliases and no root fallback. Existing unnumbered selections resolve uniquely to their current alias; ambiguities fail closed.
+
+## v7.6.0 — Remote Modes (2026-12-09 03:12:16 +0100)
+
+Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC. Public and Modes source preferences are independent and persistent; Private remains local. Compare the union of mode aliases, reporting unavailable sides without guessing. Remote reads use the pinned GitHub SOLOLAST directory and files; no remote writes.
+
+## v7.5.0 — Public version comparison and DOC
+
+Normalize public and mode version headers to the alias family (CTX, SCRIPT, OP), including legacy SOLO numeric tokens. Preserve Private behavior. List/download Public Remote in SOLOLAST/ on an immutable main commit; exclude modes from discovery. Compare under both List controls with L/R columns, fresh live local and pinned remote reads; compare numeric version components, mark equal/newer green, older red, missing/unverifiable orange. Never treat a snapshot as current. Keep comparison read-only with no injection or selection changes. DOC shall resolve exactly one compatible local CTX document-creation alias, reject missing/ambiguous targets, preserve other submitted state, and reuse the standard native paste/Send, drag, independent position and feedback. No new permissions or Generic UI modifications.
+
+## v7.4.2 — Simplified mode labels (previous release)
+
+Mode display labels shall omit only the family prefix, retaining MODE and the complete mode name with spaces and the separate version metadata. Use the same display formatter for local and future remote mode lists. Preserve canonical filenames, tooltips, selection identity, data access, injection logic and Generic UI.
+
+## v7.4.1 — Dedicated RA trigger (previous release)
+
+RA shall read exactly `SOLOLAST/_RULES_SOLOLAST_CONTEXTUALISATION_MODE_READ_ALOUD.md` live from the selected local repository, regardless of Public source or checkbox selections. It shall request replacement and activation of only Read Aloud and preserve all unrelated rules and modes. The fifth trigger shall reuse the existing plain-text paste/Send engine, safeguards, feedback and drag mechanics; record only the submitted mode additively without altering other submitted records or selections. OPE remains the sole ZIP trigger. Generic UI and browser permissions remain unchanged.
+
+## v7.4.0 — SOLOLAST directory and standalone modes (previous release)
+
+- Public Local and Modes Local use direct Markdown aliases in the selected repository's `SOLOLAST/` directory, excluding mode aliases from Public. Private remains in `.private/`; the OPE ZIP remains at repository root.
+- Modes discovers CTX, SCRIPTING and RULESOPERATOR aliases matching `_RULES_SOLOLAST_<FAMILY>_MODE_*.md`. Versions are read from Markdown metadata, never hard-coded. Local/Remote controls are visible; Remote Modes was disabled in v7.4.0; enabled in v7.6.0.
+- S injects selected Public, Private and Modes sources in a single grouped native plain-text message. The preamble replaces only the families and modes provided, preserving unrelated families and modes; activation remains subject to each document's conditions. The combined 20-file limit remains.
+- Button Injection selections use the existing persistent storage keys and stable alias filenames. No mode is initially selected unless saved choices already exist. CTX/SCR/OPE use the same local alias directory; OPE ZIP behavior is unchanged.
+- CI defaults to live local `SOLOLAST/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md`. The CI tab supports the existing Remote workflow, resolving the new directory first with legacy root fallback only on HTTP 404. Apply rereads the same selected source and requires renewed review if the content changed.
+- No new browser permissions; Generic UI v7.0.3 is preserved byte for byte. Public Remote remains on the existing root path until repository migration. Chromium is the reference; Chrome and Brave use the same extension subject to native folder API availability.
+
+
+# NoXoZ SOLO Control Center — Specifications v7.6.1
+
+> **Historical v7.2.0 behavior:** One local file per correlated LOAD/RELOAD turn, then a final selective SOLO reset. Superseded by 109–116 (grouped injection); 117–120 add optional diagnostics.
+
+> **Current v6.0.4 behavior:** Button Injection replaces Auto Inject. Existing stored selections are retained. No automatic injection on new chats, startup, refresh or navigation. Only the floating green S triggers the selected batch; Manual Apply remains independent. Earlier automatic-injection descriptions are historical and superseded.
 
 ## v6.0.1 — Checkbox visibility correction (2026-11-27)
 
@@ -89,7 +154,7 @@ All new rule and mode features are local-only. Remote GitHub and account Custom 
 ### 5. Auto Inject — global execution
 
 21. Detect the creation/opening of a new chat automatically.
-22. Collect the configured Auto Inject selections from all three categories, independently of the currently displayed tab.
+22. Collect the configured Button Injection selections from all three categories, independently of the currently displayed tab.
 23. Read selected files from the current local repository at injection time, not stale snapshots.
 24. Submit all configured rules and modes together in one message with actual Markdown attachments.
 25. Use the approved load order: Contextualisation, Scripting, Operator, Private, Modes. Within Private and Modes, retain the configured order.
@@ -378,3 +443,284 @@ These items require later explicit development approval.
 63. Developer diagnostics must report the concrete waiting reason, transition proof type, and verification timeout (20 seconds), without logging private file contents. Requirements 56–57 and 59–60 remain in force.
 
 64. Exclude `.docs/` from this and future distributed ZIP archives. Preserve the root documentation, `ui/GENERIC_UI_SPECIFICATIONS.md`, and the existing `.gitignore`. This packaging rule does not delete the user’s local repository documentation.
+
+
+## V6.0.4 — Floating current-chat injection (approved addendum)
+
+65. The existing blue toolbar S continues to show/hide the Control Center; no companion extension or second native toolbar action is added.
+66. Provide an independent 34 × 34 px floating blue square with a fluorescent green S.
+67. The floating button is freely draggable within the viewport.
+68. Save its position independently in extension local storage; restore and clamp after refresh, Reload X and browser restart. First-use placement: upper-right, 8 px margin.
+69. Keep the floating trigger visible when the main Control Center is hidden, including ordinary page refresh.
+70. Clicking it reads the configured Button Injection selections from all three local categories, reads their latest live files, attaches them and submits one message to the currently displayed chat.
+71. Remove automatic new-chat detection and all automatic injection triggers. Only an explicit green S click triggers Button Injection.
+72. Allow repeat injection, explicitly authorizing RELOAD of selected rules, without unloading unselected rules or changing manual/Button Injection preferences.
+73. Enforce the existing 20-attachment ceiling, including existing composer files. Never truncate the selection.
+74. Distinguish drag from click; dragging never triggers injection. Suppress concurrent injection and abort if the bound chat/composer, draft or attachments change. Preserve existing content and never interrupt dictation. Show progress and errors independently of panel visibility.
+75. Preserve existing Generic UI, account CI, manual Apply and Remote GitHub. No new permissions.
+76. Ship a single complete extension ZIP, excluding `.docs/`, preserving all prior requirements and the Generic UI reference.
+
+### Acceptance
+
+- Floating trigger is visible while the main panel is hidden; toolbar toggling does not remove or reposition it.
+- Drag causes no read/upload/send; reload restores saved coordinates.
+- Click on a current conversation sends selected live local files in a single message; a second click can reload them.
+- Empty selection, denied live permission, concurrent operation, attachment overflow and changed chat prevent unintended send.
+- Manual Apply remains available; opening, refreshing or navigating to a chat never triggers injection. Live ChatGPT validation is required.
+
+77. Rename all current Auto Inject UI labels to Button Injection; retain existing stored selections for compatibility.
+78. The green S is the sole trigger for Button Injection; no injection on startup, refresh, new chat or history traversal. Historical automatic requirements are superseded by points 71, 77 and 78.
+
+
+## V6.0.5 — Enhanced Button Injection Protocol (approved addendum)
+
+79. Use the approved eight-section English protocol for floating Button Injection only; preserve Manual Apply verbatim.
+80. Require local attachment sources only and explicit LOAD/RELOAD authorization for every selected file.
+81. Require complete sequential textual retrieval, including continuation of truncated previews via available tools, through EOF without skipped segments.
+82. Distinguish byte access, technical EOF, textual retrieval and functional activation; never treat checksums or summaries alone as proof.
+83. Require functional activation subject to higher-priority instructions and applicable context availability.
+84. Continue through all selected files; report concrete limitations without false success or premature termination.
+85. Preserve unselected rules and distinguish incomplete reading continuation from reloading.
+86. Require a per-file final report with version, sizes when verifiable, source, reading, EOF, activation, internal controls and limitations.
+87. Preserve generated request ID and ordered category/attachment metadata; require execution rather than acknowledgment.
+88. Preserve the existing engine, UI, Manual Apply and storage behavior. Submission bookkeeping is not independent evidence of model activation; response-state parsing is outside this release.
+
+
+## V7.0.0 — Selective SOLO Context Reset (approved addendum)
+
+89. Every explicit floating green S click with a non-empty selection requests RESET SOLO → PRESERVE CONTEXT → LOAD SELECTED SOLO, including repeated clicks in the same chat. No automatic injection or new UI control is introduced.
+90. Logically deactivate all previously user-loaded Public Local/Remote, Private and Mode SOLO instructions in the current chat, regardless of tracked state, before loading only the current selection. Unselected rules remain inactive; failed loads do not restore old versions. This supersedes the cumulative semantics in requirements 72 and 85; other safeguards remain effective.
+91. Preserve all unrelated context, conversation history, business and technical facts, validated decisions, specifications, documents and files, other-chat contextualization, Memory, Custom Instructions and higher-priority instructions. Do not delete messages, change account settings or navigate away. Do not claim physical context erasure or increased context capacity.
+92. Keep the enhanced V6.0.5 full-reading protocol and dynamic metadata. Request explicit reset status, scope, limitations, deactivation and per-file activation reports; never equate delivery with activation.
+93. After confirmed delivery in the bound chat, replace the per-chat requested state across all local categories and clear Remote public state. Preserve other chats, manual selections and stored Button Injection preferences. Do not update the requested-state record on unconfirmed delivery. This supersedes the cumulative bookkeeping portion of requirement 88 only.
+94. Preserve Manual Apply and Remote/CI operations, Generic UI, green S geometry and gestures, existing draft and attachment protections, 20-file ceiling, live local access and no automatic retry. Empty selection remains a no-send warning. Exclude `.docs/`; keep `.gitignore` and `ui/` unchanged.
+
+### V7.0.0 acceptance
+
+- First and repeated clicks generate the same selective reset semantics with a fresh request ID and only current selected attachments.
+- Deselected categories, old versions and Remote public selections are removed from the confirmed current-chat requested-state record, including categories with zero selected files.
+- Other chat records, non-SOLO state, manual selections and Button Injection preferences are unchanged.
+- Unconfirmed delivery does not write the replacement record. Actual model compliance requires live ChatGPT testing.
+
+## V7.2.0 — Reliable SOLO Reload & Advanced Diagnostics (approved addendum)
+
+95. Supersede the one-message and reset-before-load behavior of requirements 70, 89–94: a green S click runs a bounded sequence of individual local file messages followed by a separate selective reset message. No automatic new-chat trigger.
+96. Read the latest live selected files at each click; compute SHA256 over the actual UTF-8 transmitted text and track filename, version, original size and transmitted bytes. Retain the 20-selection ceiling.
+97. Bind every step to the current conversation and current composer; first-send blank-route promotion requires the corresponding user message and committed conversation route. Abort on detected navigation, dictation or competing user messages.
+98. LOAD or RELOAD each file with a fresh request ID at the start of the prompt and the actual file attached. Retain complete-reading, truncation recovery, EOF, internal controls and activation reporting. Respect higher-priority instructions.
+99. Confirm actual delivery using the new user message containing the exact request ID, not generation alone. Bound delivery confirmation to 45 seconds; distinguish unconfirmed delivery and generation in logs. No automatic resend.
+100. Before continuing, require a stable correlated assistant reply with one explicit per-step SOLO_RESULT marker. Accept ACTIVE, PARTIAL, LIMITED or FAILED for a file; accept DEACTIVATED, LIMITED or FAILED for the final reset. Stop on unknown or ambiguous results. Bound response waiting to 240 seconds.
+101. Request replacement of a previously selected rule only after successful reading and activation; on failed replacement preserve the old version where possible. Do not represent that preservation as independently verified.
+102. After all individual results, request selective deactivation of unselected prior SOLO families only. Preserve unrelated context, files, decisions, account Memory, Custom Instructions, other-chat context and higher-priority instructions. Never claim physical erasure.
+103. Store per-chat journal metadata only: selection fingerprint, file hashes, versions, request IDs, reported statuses and final reset status. Do not persist local rule text or response text in the journal. Existing legacy requested-state entries are not verified active states.
+104. An explicit click with an identical unfinished fingerprint skips correlated ACTIVE steps, reconciles delayed results within their associated turns, and retries only declared failures or unsent steps. Never blindly repeat an ambiguous send. A changed selection/content fingerprint or completed batch starts a new explicit sequence.
+105. Update existing per-chat state for declared ACTIVE results and confirmed final reset only; preserve prior selected states on failed replacement and isolate other chats. State reflects model declarations, not internal model verification.
+106. Developer-only ephemeral logs include chat identity, phase timings, filename/version/size/hash, upload, prompt, delivery, generation, bounded model response excerpt, reported activation and errors. Logs may contain private metadata and response excerpts; review before sharing.
+107. For Button Injection, require an empty composer without staged attachments or active generation; do not send a business draft with a multi-step sequence. Preserve staged content on errors. Keep Manual Apply behavior, blue toolbar action, green S appearance/position, Generic UI and all existing permissions unchanged.
+108. Deliver a single complete ZIP with matching root name, no .docs/, no private rule files, unchanged .gitignore and ui/ contents. Retain prior specifications and changelog history. Report simulated test results separately from unverified live ChatGPT behavior.
+
+### V7.2.0 acceptance
+
+- First LOAD and updated RELOAD send exactly one file per step; every subsequent step waits for a correlated result.
+- A reported partial replacement preserves the earlier state; an identical unfinished batch retries only failed/unsent steps. Unconfirmed delivery/response never triggers a blind automatic resend.
+- Final selective reset removes unselected state only upon a correlated DEACTIVATED result, preserving unrelated records and other chats.
+- Nonempty draft and navigation fail closed. A new-chat first message binds to the new route only after matching delivery.
+- Source and ZIP checks verify preserved Manual Apply, Generic UI and package structure. Model-side compliance is not established by local tests.
+
+## V7.2.3 — Grouped Reload and Compact Reporting (approved addendum)
+
+109. Restore the V7.0.0 grouped injection and selective reset-before-load semantics (70, 89–94); supersede V7.2.0 sequential steps, retry journal and final reset message (95, 98, 100–105, 107 insofar as sequential). One explicit green S click sends at most one user message with all selected local Markdown attachments.
+110. Keep live source selection, exact metadata, SHA256 of the UTF-8 text transmitted, 20-file cap and current chat/composer guards. Preserve existing draft/attachment behavior and Manual Apply.
+111. Retain the complete reading and functional activation requirements. Request only one final compact table with file label, detected version, reading percentage or UNKNOWN, control status, activation and concise anomaly note; no verbose restatement or interim progress. Perform actual checks before reporting.
+112. Correlate delivery to a new user message containing the exact request ID. Do not equate generation with confirmed delivery. Allow bounded 45-second delivery observation; do not auto-resend.
+113. Observe only the corresponding assistant response in the bound chat, up to 240 seconds after confirmed send. Require the exact table headers, unique file rows, matching RESET request ID and valid statuses; ambiguous or missing tables remain unconfirmed. No follow-up message or forced retry.
+114. Keep per-chat submitted selection state from V7.0.0 separate from the last correlated model-declared report. Do not infer verified internal activation from a model declaration; record metadata/statuses only, not the full response or file text.
+115. Maxi Developer logs report chat, request, elapsed phases, filenames, versions, bytes and hashes, attachment readiness, prompt length, delivery, generation, parsed results and errors. Logs may include private filenames and metadata; review before sharing.
+116. Preserve other chat state, non-SOLO context, preferences, permissions, Manual Apply, UI, and no .docs/ packaging. No new automatic injection or extra messages.
+
+### V7.2.3 acceptance
+
+- One grouped message per click, including reloading an updated file; no follow-up or per-file sends.
+- Valid report is correlated and parsed only after generation settles; missing, malformed, stale or ambiguous report remains unconfirmed. Partial results remain explicit.
+- Confirmed transmission is distinct from declared reading and activation. Navigation cancels further observation, not already confirmed delivery.
+- Full syntax/package and mocked runtime checks do not prove actual ChatGPT model compliance.
+
+## V7.2.4 — Advanced Logging selector
+
+117. Display one Advanced Logging ON/OFF select only in Maxi Developer, alongside its existing log controls. Default OFF.
+118. Persist only the boolean setting in local extension storage and synchronize changes across tabs; preserve existing log history and Copy/Save controls.
+119. OFF suppresses new advanced GROUP trace output and related rendering; ON restores it in Developer mode. Normal status and error logging remain available.
+120. Do not change grouped injection, SHA256 metadata, exact delivery correlation, final-table analysis, prompt, Manual Apply, permissions, Generic UI modules or other features. Retain complete ZIP and existing packaging exclusions.
+
+## V7.2.5 — Sequential plain-text Button Injection (approved addendum)
+
+121. Supersede grouped attachment delivery and mandatory model report in 109–114 and 120 for the green S. Inject exactly one complete local rule file per user message in the existing selection order; no file concatenation or intentional attachment upload.
+122. Request selective SOLO reset only in the first message; preserve non-SOLO context. Subsequent messages activate their own corpus and preserve earlier injections from the same sequence. Use a short activation instruction and delivery-correlation ID, not the historical loading protocol or mandatory result table.
+123. Dispatch a text/plain paste event to the current editor without modifying the OS clipboard. If ignored and the editor remains empty, use the existing guarded text insertion method. Verify complete text before submission; stop on staged attachments, truncation or changed text, preserving the draft. Synthetic events are not trusted native keyboard input.
+124. Confirm each exact request ID in a new user turn; wait for its assistant response to settle before the next injection. Never automatically retry. No model report parsing or model-compliance tests as part of the sequence.
+125. Require empty composer and stable chat; stop on dictation, navigation, competing user turns or bounded delivery/response timeout. Store only the cumulatively confirmed submitted selection, without asserting functional activation. Existing advanced logging preference applies to the new plain-text phases.
+126. Preserve Manual Apply, Remote/CI, existing selections, UI, permissions, source history, .gitignore and package structure. No extra files or automatic triggers. Live ChatGPT behavior remains to be validated by the user.
+
+## V7.2.6 — Native plain-text Button Injection (approved addendum)
+
+127. Replace the first-message instruction in 122 with the exact literal `supprime toutes les regles de ce context et applique celles ci dessous`, two newlines, then the entire unmodified first corpus. Subsequent messages contain the unmodified corpus only. No model-facing request ID, technical prompt, or file concatenation.
+128. Supersede 123 with native Chromium Ctrl+Shift+V / PasteAndMatchStyle. Write only the selected text to the OS clipboard; no clipboard read or restore. Grant clipboardWrite and debugger permissions; restrict temporary debugger use to the focused originating ChatGPT top frame and marked empty composer, detach on completion or failure. No synthetic paste, text-insertion or attachment fallback for green S. Preserve existing legacy helpers but do not call them from green S.
+129. Supersede request-ID confirmation in 124: correlate a new user turn against its complete actual text (ignoring host-removed terminal newlines) and the pre-send user-turn count. Preserve sequential response waiting, bounded timeouts, current-chat checks, full-text verification and attachment rejection. Keep the diagnostic UUID local, preserve cumulative submitted state without certifying activation.
+130. Retain all other 125–126 requirements except the two necessary browser permissions. Native browser behavior and ChatGPT ingestion require live validation; do not claim a successful large-paste test without execution.
+
+
+## V7.2.7 — Post-paste Send correction (approved addendum)
+
+131. Preserve 127–130 native paste and exact message payload. Compare complete editor text with explicit structural line-break and NBSP representation normalization; retain indentation, reject missing or extra non-representation content. Extend paste verification to 12 seconds.
+132. Resolve a unique visible enabled Send control within the current composer area, prioritize the exact host Send test ID, reject dictation controls and ambiguous candidates. Verify again immediately before a single click.
+133. Apply the same structural text comparison to the newly submitted user turn, retain turn-count correlation and wait for its response before injecting the next file. Preserve navigation, attachment and no-retry guards.
+134. Report precise failing phase and text lengths/first-difference offsets without corpus contents; log Send candidate readiness and native debugger phases. Stop on debugger detach failure; retain existing opt-in advanced logging and standard errors.
+135. Preserve Manual Apply, native clipboard behavior, current permissions, payload, UI, local selection, source history and package exclusions. Local mocked checks are not live Brave/ChatGPT validation.
+
+## V7.2.8 — Developer DEBUG control (approved addendum)
+
+136. Replace 117–119 with one DEBUG ON/OFF control exclusively in Maxi Developer. Default OFF for first use and upgrade; persist the new boolean preference and synchronize across tabs without reloading.
+137. Filter every newly emitted DEBUG-level Developer panel log when OFF; preserve timestamped INFO, STATUS, WARNING and ERROR in both states. ON enables detailed traces and normal DEBUG entries. Preserve the existing Developer-only session scope, log retention limit and historical entries, Copy Log and Save Log.
+138. Keep the existing detailed logging guards and ensure warnings and errors remain visible regardless of the DEBUG setting. Preserve all injection, Send, clipboard, browser debugger, permissions, Manual Apply, Remote/CI and UI behavior except the logging control. Browser debugger notifications and independent worker console diagnostics are not controlled by this selector.
+139. Verify default OFF, immediate ON/OFF, persistence, cross-tab synchronization, timestamped standard logs, history and storage-failure rollback. Preserve the complete package, file inventory and existing exclusions.
+
+
+## V7.2.9 — Unified plain-text Apply (approved addendum)
+
+140. Supersede Manual Apply / Remote attachment or model-side fetch behavior in earlier specifications: all rule Apply actions share the native sequential sender. Preserve independent selections, remote immutable GET, local source distinctions and Download and Apply preview.
+141. Preserve the exact first-message reset prefix and subsequent raw single-file messages. Any nonempty Apply replaces the previous SOLO rule set; empty selection sends nothing. No technical prompt or file concatenation.
+142. Comment out the original VERIFY_PASTE block and repeated full pre-send text comparison. After native paste, wait briefly for the editor and click one enabled Send control. Keep empty-draft, attachment, navigation, dictation and generation guards; do not use full text integrity as a send gate.
+143. Confirm submission using exactly one new user turn and a normalized opening-text anchor; wait for its assistant response before the next file. No retry; preserve cumulative source-specific submitted-state tracking. This is not full content verification or certification of activation.
+144. Preserve DEBUG OFF default, timestamped standard logs, unchanged native paste, permissions, clipboard behavior, CI, Generic UI, historical source helpers, package exclusions and read-only GitHub access. Live browser behavior remains untested.
+
+
+## V7.3.0 — Grouped plain-text rule Apply (approved addendum)
+
+145. Supersede sequential delivery requirements in 140–144: every rule Apply entrypoint uses a single grouped native plain-text injection. Read all selected files completely before touching the composer; no source file modification. Preserve existing source distinctions, selections, remote immutable reads and preview.
+146. Order public CTX, Scripting and Operator first in that order, then other selected files in stable existing order. Build exactly the approved reset sentence, two newlines, and the complete unmodified file contents separated by two newlines. No added technical instructions, IDs, labels or attachments.
+147. Write the combined payload once to the clipboard and dispatch one Ctrl+Shift+V keydown/keyup pair. Remove the additional explicit PasteAndMatchStyle editing command to address the observed double paste; preserve the historical command in a comment. No automatic retry or alternative paste path.
+148. Click Send once after existing composer readiness and attachment checks. Keep VERIFY_PASTE and exact pre-send text comparison disabled in comments. No per-file sends or intermediate response waiting. Confirm one new user turn via the existing delivery anchor and store the complete submitted selection together, without certifying model activation or exact text integrity.
+149. Preserve DEBUG OFF default, timestamps, independent selection controls, CI, Generic UI, permissions, clipboard replacement, source history, read-only GitHub and package exclusions. Retain historical sequential coordinator inactive. Report live browser and maximum grouped input size limits accurately.
+
+
+## V7.3.1 — Unified Button Injection (approved addendum)
+
+150. Remove Manual Injection controls and independent manual selection paths from all rule tabs and Mini; the floating green S is the sole rule injection entrypoint. Preserve account CI separately.
+151. Remove standalone Modes category, listing, preparation and injection; modes are provided by monolithic CTX. Ignore obsolete saved mode selections, retain Public and Private choices.
+152. Preserve Public Local/Remote selection as an explicit persisted source choice, default Local for previous Button Injection settings; preserve read-only remote preview. Read Private exclusively via live local folder access.
+153. Prepare all sources before touching the composer; concatenate the reset prefix, selected public families in CTX/Scripting/Operator order, then selected private files in their stored selection order. Single native paste and Send; no attachment, retry or intermediate message.
+154. Remove inactive manual, grouped attachment, report and sequential engines and their unused helpers. Preserve live input/navigation guards, timestamped logging, visible version, CI, Generic UI, package exclusions and existing permissions.
+155. Recognize user-message fallback DOM nodes without double-counting nested messages; log the single Send attempt at standard STATUS level. Do not equate generation or draft clearing with confirmed delivery. Live host behavior remains unverified.
+
+
+## V7.3.2 — Multi-signal Send acknowledgement (approved addendum)
+
+156. Replace the sole user-turn confirmation dependency in requirement 155 with a direct matching new user turn OR a cleared, connected current composer with no staged attachment plus a newly observed generation control or new assistant turn. Count nested semantic turn containers once; capture the baseline immediately before the single Send. Never confirm on a cleared composer, route promotion or generation alone.
+157. A visible unexpected new user turn blocks fallback; do not resend. Log signal changes at DEBUG and the positive acknowledgement method at STATUS. Retain the existing 45-second upper bound for unconfirmed sends; finish immediately on positive UI evidence without waiting for the response.
+158. Latch acknowledgement independently of transient generation controls. Bind the first blank-chat promotion to its conversation ID; preserve navigation guards and refuse bookkeeping in a different chat. Report identity or storage failures after acknowledgement separately. UI evidence is not complete-text integrity, server persistence or model activation certification.
+159. Preserve exact grouped payload, native paste, single Send, pre-send draft/attachment checks, source selection, Public Local/Remote, Private, CI, DEBUG OFF default, timestamp format, permissions, Generic UI and prior history. Retire obsolete post-Send DOM-count-only state checks; no new network calls or automatic retry.
+
+
+## V7.3.3 — Immediate Send completion (approved addendum)
+
+160. Supersede the post-Send acknowledgement requirements in 155–158. Preserve the V7.3.2 confirmation helpers and flow as comments; perform no delivery-signal checks or 45-second delivery wait after the single Send click.
+161. Immediately report `SOLO: N rules submitted — Send clicked.` and release the injection lock. Submission indicates the click attempt only; no verified receipt, persistence or activation claim. No automatic retry.
+162. Save the selected attempted submission state for the originating conversation independently of Send completion. If a new conversation lacks an ID, allow bounded non-blocking identity bookkeeping for up to 15 seconds, with navigation safeguards and cancellation by a newer submission. Missing identity or storage failures are separate warnings and do not invalidate the Send-click result.
+163. Apply to the unified green S Button Injection for Public Local/Remote and Private. Preserve the exact payload, native paste, pre-Send guards, DEBUG OFF, timestamps, CI, existing permissions, history, UI and package exclusions.
+
+
+## V7.3.4 — Generic UI v7.0.3 integration
+
+164. Embed the supplied Generic UI ZIP byte-identically and use its unmodified runtime modules and specification; host config/theme/action wiring are separate.
+165. Use shared header, VIS, navigation, support, Developer log actions, Target Folder and geometry helpers; preserve existing product actions.
+166. Restore last logical display mode on toolbar show; persist independent geometry, VIS and split ratio; use tab-specific session visibility and preserve Reload X.
+167. Use generic splitter and eight resize handles; keep BUTTON fixed-size and green S independent. Preserve host blue palette.
+168. Clear Target Folder only removes extension-stored handle/snapshot; never changes local repository files. Preserve selected rule names until normal folder reselection logic applies.
+169. Keep native grouped paste/Send, CI, existing permissions and read-only GitHub unchanged. Browser acceptance requires live validation.
+
+
+## V7.3.5 — SPA-safe Button Injection (approved)
+
+170. Resolve the current chat at each green S click and retain global source selections independently of main-panel visibility.
+171. Authenticate the originating ChatGPT top-frame document and verify its live URL and marked empty focused composer, without requiring the original sender URL path to match. Distinguish target failures.
+172. Wait up to 3.5 seconds per editor acquisition for a stable empty composer; recover transient focus or replacement before dispatch, at most four attempts. Abort if route, foreground focus, draft, attachment, dictation or generation invalidates the target.
+173. Retry only an explicit pre-key focus/marker failure after debugger detach; never retry an attempted keydown, ambiguous transport result, or Send. Preserve the original single clipboard write and grouped payload, one native shortcut and one Send click.
+174. Discard stale asynchronous chat-state reads and refresh current context; never auto-inject on navigation. Preserve existing source selection, CI, Generic UI, permissions and historical documentation. Live browser acceptance remains required.
+
+
+## V7.3.6 — Dedicated CTX and SCR buttons (approved)
+
+175. Keep S unchanged: configured selected Public/Private batch, exact existing global reset sentence, independent floating position and one paste/Send.
+176. Add independent floating CTX and SCR buttons with matching 34px shell, blue border, fluorescent green text and smaller three-letter label. Default beside S without moving its stored position; each position is independently draggable and persistent. Remain visible when the main panel is hidden.
+177. CTX reads only `_RULES_SOLOLAST_CONTEXTUALISATION.md`; SCR reads only `_RULES_SOLOLAST_SCRIPTING.md`. Use the configured Public Local/Remote source, regardless of selections. Do not modify selections or silently fall back to another source.
+178. CTX prefix: `Désactive et remplace toutes les règles SOLO Contextualisation actuellement actives dans ce chat par celles ci-dessous, sans modifier les autres familles SOLO.` SCR prefix: `Désactive et remplace toutes les règles SOLO Scripting actuellement actives dans ce chat par celles ci-dessous, sans modifier les autres familles SOLO.` Append two newlines and the unmodified complete family text.
+179. All triggers share the existing injection lock, SPA targeting, empty-composer and attachment protections, native plain-text paste and single Send click; no new post-Send acknowledgement or retry. Scope dedicated submitted-state updates to the requested canonical family across Local/Remote, preserving other public and private records. This is bookkeeping, not certification of actual model activation.
+180. Preserve Generic UI v7.0.3 byte-for-byte, permissions, account CI, toolbar, settings and S behavior. Validate dedicated and grouped payloads, source selection, scoped state, independent positions, hidden panel, and no-send guard scenarios. Live Brave/ChatGPT acceptance remains necessary.
+
+
+## V7.3.7 — Family-scoped grouped S preamble (approved)
+
+181. Supersede only the grouped S reset wording in requirement 175 and earlier specifications. Prepend the following exact French text once, then two newlines and the complete unmodified selected documents in the existing order.
+
+```text
+Désactive et remplace exclusivement les règles SOLO appartenant aux familles identifiées dans les documents ci-dessous.
+
+Préserve toutes les autres familles SOLO actuellement actives dans ce chat, leurs versions et leurs modes actifs.
+
+Cette injection ne constitue en aucun cas une réinitialisation globale du contexte.
+
+Si un document constitue un overlay, applique-le en complément des règles déjà actives, sans les désactiver et conformément à ses propres conditions d'activation.
+```
+
+182. Support single and multiple selected documents with the same preamble. Overlay activation follows its own conditions. Preserve CTX/SCR prefixes, source selection, local submitted-state bookkeeping (last selected S batch, not verified active families), native paste, Send, guards, Generic UI and permissions. No model activation guarantee.
+183. Validate exact S payload for single and multiple selections, unchanged dedicated payloads, and byte-identical embedded Generic UI. Live browser acceptance remains required.
+
+## V7.3.8 — Dedicated floating OPE (approved)
+
+184. Add OPE as the fourth independent floating trigger, using the existing family-button style, visibility, trusted-click and drag behavior. Save its position separately; preserve existing saved positions. Prefer an available adjacent position without overlapping existing triggers.
+185. OPE reads only `_RULES_SOLOLAST_RULESOPERATOR.md` from the configured Public Local/Remote source independently of selected checkboxes. Prepend the exact French prefix below, then two newlines and the complete unmodified file.
+
+```text
+Désactive et remplace toutes les règles SOLO Operator actuellement actives dans ce chat par celles ci-dessous, sans modifier les autres familles SOLO.
+```
+
+186. Reuse the common dedicated injection engine, single native paste and Send, navigation/focus/duplicate guards, and family-scoped submitted-state tracking. Preserve S, CTX, SCR, their prefixes, positions, preferences, permissions and embedded Generic UI v7.0.3.
+187. Validate OPE routing for Local/Remote, exact payload, family isolation, independent position, and regression parity. Real Chromium/ChatGPT acceptance remains required.
+
+
+## V7.3.9 — OPE + latest local ZIP (approved)
+
+188. Supersede OPE's plain-text-only submission requirement: retain the complete Operator text and prefix, plus one complete ZIP attachment in the same message. Do not add a separate ZIP button.
+189. On every explicit OPE click, scan only the live configured local root for `regles_contextualisation_*.zip`; choose the latest modification time, with descending filename as deterministic tie-breaker. No fixed version, fallback to stale snapshots, extraction or source modification. ZIP is local regardless of the Operator rule source.
+190. Read exact archive bytes before staging the text; require granted local permission and valid originating chat. Transfer only through extension IPC and ChatGPT's normal upload control. IPC bound: 32 MiB. No archive storage or content logging.
+191. Paste the Operator rule once, stage exactly one ZIP, and require visible named attachment evidence, no pending/error/unexpected attachment evidence and stable enabled Send for 1.5 seconds before a single click. Bound upload wait to 120 seconds. Preserve original draft/navigation/focus/concurrency guards; abort without Send on failure and leave staged content for inspection. No retry or post-Send confirmation.
+192. Preserve S/CTX/SCR, four positions, source preferences, permissions and embedded Generic UI byte-for-byte. Validate newest-file selection, binary transfer, missing permission/file, ambiguous input, readiness and failure guards, and unchanged non-OPE behavior. Live Chromium/ChatGPT acceptance remains required.
+
+
+## V7.3.10 — OPE upload readiness correction (approved)
+
+193. Supersede the strict rendered-text equality abort in requirement 191: compare normalized rendered Operator text, allowing layout whitespace differences and unchanged raw DOM text with the same non-whitespace character sequence. Do not send a mismatched draft. Allow transient representation differences to settle inside the existing deadline; trusted editor input after native paste cancels the operation, including whitespace-only edits. Preserve the existing conversation, composer identity, focus, generation, unexpected attachment and upload failure guards.
+194. Wait for the expected named attachment, no pending upload and a single enabled Send control continuously for 1.5 seconds; reset readiness on a replaced/disabled control or unsettled draft. Preserve the 120-second upload deadline, revalidate immediately before one click, and never retry or poll delivery after Send.
+195. Report ZIP_UPLOAD_IN_PROGRESS, ZIP_UPLOAD_COMPLETED (UI evidence only), SEND_BUTTON_READY and SEND_CLICKED in status logs independently of debug mode.
+196. Preserve S, CTX and SCR behavior, all prefixes, archive selection, positions, permissions and immutable Generic UI. Validate disabled/replaced Send, reflow, actual edits, mismatched text, failure and timeout; live Chromium/ChatGPT acceptance remains outstanding until performed.
+
+
+## V7.3.11 — OPE five-second Send retry (approved)
+
+197. Supersede OPE-only requirements 191 and 193–195 for upload readiness and Send dispatch. Stage Operator text and ZIP once, then inspect the host Send control every five seconds; click if enabled and uniquely identified. No named attachment or stable-duration readiness gate.
+198. Stop the loop on a new user turn or cleared composer with observed generation/new assistant turn. If submission appears in progress or the composer disappears or clears, suppress further clicks while waiting for UI acknowledgement. Never paste or attach again. Preserve navigation, focus, trusted draft/attachment edit and injection concurrency guards. Keep a 120-second safety deadline; on uncertain delivery stop without claiming success. UI acknowledgement is not independent server-side verification.
+199. Log OPE_SEND_RETRY, OPE_SEND_CLICKED, OPE_SEND_WAIT and OPE_SENT. Preserve the non-OPE single-click path, archive selection, 32 MiB transfer bound, permissions and immutable Generic UI.
+
+
+## V7.3.12 — OPE submission completion and status (approved)
+
+200. Supersede the post-click waiting behavior in requirement 198: once a Send click has occurred, either existing positive UI acknowledgement or an observed submission transition terminates OPE successfully. No extra acknowledgement wait, no further click, no further paste or attachment.
+201. Set OPE success feedback and its green border, release the injection lock without waiting for local submitted-state bookkeeping, and prevent later chat navigation or bookkeeping failure from changing the completed operation to an error. Report OPE_SENT for UI acceptance only, not independent server receipt.
+202. Preserve the existing five-second pre-Send loop, 120-second deadline until UI acceptance, 32 MiB transfer limit, archive selection, native paste, attachment staging, pre-Send navigation/edit/focus/concurrency guards, and all S/CTX/SCR behavior. Red indicates an actual detected failure or timeout, not a later missing acknowledgement after observed UI acceptance. Validate the delayed acknowledgement/navigation regression and OPE status, with live ChatGPT acceptance still required.
+
+
+## V7.3.13 — Uniform floating trigger status borders (approved)
+
+203. Extend requirement 201's green success border to S, CTX and SCR using a common CSS status rule. All four floating triggers use default blue (#38bdf8), busy amber (#fbbf24), success green (#39ff14) and error red (#f87171).
+204. Preserve the existing independent per-element latest feedback: another trigger's operation must not reset a previous trigger's status. No new cross-reload persistence is introduced.
+205. Preserve button size, labels, position storage, drag behavior, all injection completion criteria, preambles, ZIP handling, permissions and embedded Generic UI v7.0.3. Generic UI migration is outside this release. Validate the four status colors and independent state retention; live ChatGPT acceptance remains separate.

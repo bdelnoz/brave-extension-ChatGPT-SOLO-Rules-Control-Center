@@ -2,16 +2,18 @@
   "manifest_version": 3,
   "name": "NoXoZ SOLO Control Center",
   "short_name": "SOLO Control",
-  "description": "NoXoZ SOLO Control Center v6.0.3: local public, private and mode rules; per-category Auto Inject and manual RELOAD.",
-  "version": "6.0.3",
-  "version_name": "v6.0.3",
+  "description": "NoXoZ SOLO Control Center v7.6.1: SOLOLAST versions, Local/Remote comparison, S, CTX/SCR, OPE ZIP, RA and DOC.",
+  "version": "7.6.1",
+  "version_name": "v7.6.1",
   "minimum_chrome_version": "116",
   "permissions": [
     "activeTab",
     "storage",
     "scripting",
     "tabs",
-    "downloads"
+    "downloads",
+    "clipboardWrite",
+    "debugger"
   ],
   "host_permissions": [
     "https://raw.githubusercontent.com/*",
@@ -20,7 +22,7 @@
     "https://chat.openai.com/*"
   ],
   "action": {
-    "default_title": "SOLO Control Center v6.0.3"
+    "default_title": "SOLO Control Center v7.6.1"
   },
   "background": {
     "service_worker": "background.js"
@@ -32,6 +34,7 @@
         "https://chat.openai.com/*"
       ],
       "js": [
+        "solo-ui-config.js",
         "ui/generic-ui-config.js",
         "ui/generic-ui.js",
         "content-solo.js"
