@@ -8,10 +8,11 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.5
-# Date              : 2026-12-10 21:09:54 +0100
+# Version           : V7.6.6
+# Date              : 2026-12-10 22:07:55 +0100
 # Short Description : Release history — newest first
-# Change History    : V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
+# Change History    : V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
+#                     V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
 #                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
 #                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
 #                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
@@ -65,6 +66,11 @@
 -->
 
 # CHANGELOG
+
+## v7.6.6 — English injection messages (2026-12-10 22:07:55 +0100)
+
+- Translate only the six model-facing injection preambles (CTX, SCR, OPE, RA, DOC and S) into English. All original SOLO documents, repository pointers, aliases, injection order, native paste/Send and OPE attachment behavior remain unchanged. No language migration or change to the Generic UI.
+- English wording preserves the scope and activation instructions of v7.6.5; actual model adherence is not guaranteed by the extension. Earlier French preambles below are historical.
 
 ## v7.6.5 — French baseline maintenance (2026-12-10 21:09:54 +0100)
 

@@ -8,10 +8,11 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.5
-# Date              : 2026-12-10 21:09:54 +0100
+# Version           : V7.6.6
+# Date              : 2026-12-10 22:07:55 +0100
 # Short Description : Approved functional and technical specifications — v6.0.0
-# Change History    : V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
+# Change History    : V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
+#                     V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
 #                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
 #                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
 #                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
@@ -73,6 +74,57 @@
 ################################################################################
 -->
 
+## v7.6.6 — English injection messages (2026-12-10 22:07:55 +0100)
+
+- Translate only the six model-facing injection preambles (CTX, SCR, OPE, RA, DOC and S) into English. All original SOLO documents, repository pointers, aliases, injection order, native paste/Send and OPE attachment behavior remain unchanged. No language migration or change to the Generic UI.
+- English wording preserves the scope and activation instructions of v7.6.5; actual model adherence is not guaranteed by the extension. Earlier French preambles below are historical.
+
+### Current injection preambles (exact text)
+
+**CTX**
+
+```text
+Deactivate and replace all SOLO Contextualization rules currently active in this chat with the rules below, without modifying any other SOLO rule families.
+```
+
+**SCR**
+
+```text
+Deactivate and replace all SOLO Scripting rules currently active in this chat with the rules below, without modifying any other SOLO rule families.
+```
+
+**OPE**
+
+```text
+Deactivate and replace all SOLO Operator rules currently active in this chat with the rules below, without modifying any other SOLO rule families.
+```
+
+**RA**
+
+```text
+Deactivate and replace exclusively the previous versions of the SOLO Read Aloud mode with the rules below. Activate this mode alongside the already active families and other modes, without modifying their versions or activation states.
+```
+
+**DOC**
+
+```text
+Deactivate and replace exclusively the previous versions of the SOLO PDF, Markdown and DOCX Document Creation mode with the rules below. Activate this mode alongside the already active families and other modes, without modifying their versions or activation states.
+```
+
+**S**
+
+```text
+Deactivate and replace exclusively the previous versions of the SOLO rule families identified in the documents below.
+
+Also deactivate and replace the previous versions of each SOLO mode identified in the documents below. The newly injected versions become the reference versions of these modes in this chat.
+
+Preserve all other SOLO rule families and all other currently active modes, including their versions and activation states.
+
+This injection does not constitute a global context reset under any circumstances.
+
+If a document defines a mode or an overlay, apply it alongside the already active rules, without deactivating them and in accordance with its own activation conditions.
+```
+
 ## v7.6.5 — French baseline maintenance (2026-12-10 21:09:54 +0100)
 
 - Based exclusively on v7.6.2: French repository `bdelnoz/regles_contextualisation`, French file aliases and injection preambles; no English framework migration.
@@ -122,7 +174,7 @@ RA shall read exactly `SOLOLAST/_RULES_SOLOLAST_CONTEXTUALISATION_MODE_READ_ALOU
 - No new browser permissions; Generic UI v7.0.3 is preserved byte for byte. Public Remote remains on the existing root path until repository migration. Chromium is the reference; Chrome and Brave use the same extension subject to native folder API availability.
 
 
-# NoXoZ SOLO Control Center — Specifications v7.6.5
+# NoXoZ SOLO Control Center — Specifications v7.6.6
 
 > **Historical v7.2.0 behavior:** One local file per correlated LOAD/RELOAD turn, then a final selective SOLO reset. Superseded by 109–116 (grouped injection); 117–120 add optional diagnostics.
 

@@ -7,10 +7,11 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.5
-# Date              : 2026-12-10 21:09:54 +0100
+# Version           : V7.6.6
+# Date              : 2026-12-10 22:07:55 +0100
 # Description       : 3-mode floating UI; account CI, GitHub public SOLO state sync, plus persistent local-repository public SOLO discovery.
-# Changelog         : V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
+# Changelog         : V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
+#                     V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
 #                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
 #                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
 #                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
@@ -74,7 +75,7 @@
   if (window.__NOXOZ_SOLO_V600__) return;
   window.__NOXOZ_SOLO_V600__ = true;
 
-  const VERSION = '7.6.5';
+  const VERSION = '7.6.6';
   const REPO_URL = 'https://github.com/bdelnoz/regles_contextualisation';
   const DONATE_URL = 'https://donate.stripe.com/6oUdRbfsifpQ8DzbbWfQI00';
   const RAW_URL = 'https://github.com/bdelnoz/regles_contextualisation/blob/main/SOLOLAST/_RULES_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
@@ -150,11 +151,11 @@
   let floatingRunning=false;
   // Dedicated buttons share the same injection lock; their positions are independent of S.
   const FAMILY_INJECTION=Object.freeze({
-    CTX:Object.freeze({name:'_RULES_SOLOLAST_CONTEXTUALISATION.md',prefix:'Désactive et remplace toutes les règles SOLO Contextualisation actuellement actives dans ce chat par celles ci-dessous, sans modifier les autres familles SOLO.'}),
-    SCR:Object.freeze({name:'_RULES_SOLOLAST_SCRIPTING.md',prefix:'Désactive et remplace toutes les règles SOLO Scripting actuellement actives dans ce chat par celles ci-dessous, sans modifier les autres familles SOLO.'}),
-    OPE:Object.freeze({name:'_RULES_SOLOLAST_RULESOPERATOR.md',prefix:'Désactive et remplace toutes les règles SOLO Operator actuellement actives dans ce chat par celles ci-dessous, sans modifier les autres familles SOLO.'}),
-    RA:Object.freeze({category:'modes',prefix:'Désactive et remplace exclusivement les versions précédentes du mode SOLO Read Aloud par les règles ci-dessous. Active ce mode en complément des familles et autres modes déjà actifs, sans modifier leurs versions ni leurs états d’activation.'}),
-    DOC:Object.freeze({category:'modes',prefix:'Désactive et remplace exclusivement les versions précédentes du mode SOLO Création de documents PDF, Markdown et DOCX par les règles ci-dessous. Active ce mode en complément des familles et autres modes déjà actifs, sans modifier leurs versions ni leurs états d’activation.'})
+    CTX:Object.freeze({name:'_RULES_SOLOLAST_CONTEXTUALISATION.md',prefix:'Deactivate and replace all SOLO Contextualization rules currently active in this chat with the rules below, without modifying any other SOLO rule families.'}),
+    SCR:Object.freeze({name:'_RULES_SOLOLAST_SCRIPTING.md',prefix:'Deactivate and replace all SOLO Scripting rules currently active in this chat with the rules below, without modifying any other SOLO rule families.'}),
+    OPE:Object.freeze({name:'_RULES_SOLOLAST_RULESOPERATOR.md',prefix:'Deactivate and replace all SOLO Operator rules currently active in this chat with the rules below, without modifying any other SOLO rule families.'}),
+    RA:Object.freeze({category:'modes',prefix:'Deactivate and replace exclusively the previous versions of the SOLO Read Aloud mode with the rules below. Activate this mode alongside the already active families and other modes, without modifying their versions or activation states.'}),
+    DOC:Object.freeze({category:'modes',prefix:'Deactivate and replace exclusively the previous versions of the SOLO PDF, Markdown and DOCX Document Creation mode with the rules below. Activate this mode alongside the already active families and other modes, without modifying their versions or activation states.'})
   });
   const familyButtons=new Map(),familyPositions=new Map();
   let floatingNoticeAnchor=null;
@@ -1127,7 +1128,7 @@
   function buildPlainGroupedMessage(rules,family=null){
     // Keep source text verbatim, including leading/trailing whitespace and CRLF.
     // The only added text is the approved family-scoped preamble and blank-line separators.
-    const prefix=family?FAMILY_INJECTION[family].prefix:"Désactive et remplace exclusivement les versions précédentes des familles de règles SOLO identifiées dans les documents ci-dessous.\n\nDésactive et remplace également les versions précédentes de chacun des modes SOLO identifiés dans les documents ci-dessous. Les nouvelles versions injectées deviennent les versions de référence de ces modes dans ce chat.\n\nPréserve toutes les autres familles SOLO et tous les autres modes actuellement actifs, ainsi que leurs versions et leurs états d'activation.\n\nCette injection ne constitue en aucun cas une réinitialisation globale du contexte.\n\nSi un document constitue un mode ou un overlay, applique-le en complément des règles déjà actives, sans les désactiver et conformément à ses propres conditions d'activation.";
+    const prefix=family?FAMILY_INJECTION[family].prefix:"Deactivate and replace exclusively the previous versions of the SOLO rule families identified in the documents below.\n\nAlso deactivate and replace the previous versions of each SOLO mode identified in the documents below. The newly injected versions become the reference versions of these modes in this chat.\n\nPreserve all other SOLO rule families and all other currently active modes, including their versions and activation states.\n\nThis injection does not constitute a global context reset under any circumstances.\n\nIf a document defines a mode or an overlay, apply it alongside the already active rules, without deactivating them and in accordance with its own activation conditions.";
     if(family){
       const target=FAMILY_INJECTION[family];
       const allowed=target.category?[target.category]:['public','remote'];

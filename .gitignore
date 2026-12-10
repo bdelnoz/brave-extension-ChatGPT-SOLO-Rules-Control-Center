@@ -4,7 +4,7 @@
 .docs/
 .zip/
 
-
+.other/
 # Runtime / temporary files
 *.pid
 *.tmp
