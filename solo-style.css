@@ -7,10 +7,12 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.1
-# Date              : 2026-12-09 03:20:18 +0100
+# Version           : V7.6.5
+# Date              : 2026-12-10 21:09:54 +0100
 # Description       : Namespaced blue NoXoZ floating panel with compact Maxi layout and public SOLO desired-state controls.
-# Changelog         : V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
+# Changelog         : V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
+#                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
+#                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
 #                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
 #                     V7.5.0 - Canonical family versions, GitHub SOLOLAST paths, compact live Local/Remote comparison and dedicated DOC trigger.
 #                     V7.4.2 - Display mode labels without the family prefix; preserve alias identity and version metadata.

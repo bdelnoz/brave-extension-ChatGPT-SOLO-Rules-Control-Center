@@ -7,11 +7,13 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.1
-# Date              : 2026-12-09 03:20:18 +0100
+# Version           : V7.6.5
+# Date              : 2026-12-10 21:09:54 +0100
 # Description       : Read-only local repository chooser with persistent native directory
 #                     handles or safe root-only drag/drop and small-file fallback.
-# Changelog         : V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
+# Changelog         : V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
+#                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
+#                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
 #                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
 #                     V7.5.0 - Canonical family versions, GitHub SOLOLAST paths, compact live Local/Remote comparison and dedicated DOC trigger.
 #                     V7.4.2 - Display mode labels without the family prefix; preserve alias identity and version metadata.
@@ -132,7 +134,8 @@ function version(name,content){
   }
   return null;
 }
-const RULE_NAME=/^_RULES_SOLOLAST_[A-Z0-9_]+\.md$/;
+// CI now uses the rule prefix but is not an injectable public rule.
+const RULE_NAME=/^_RULES_SOLOLAST_(?!CUSTOM_INSTRUCTIONS\.md$)[A-Z0-9_]+\.md$/;
 async function enumerate(handle){
   const items=[];
   const folder=await handle.getDirectoryHandle('SOLOLAST',{create:false});
@@ -147,7 +150,8 @@ async function report(name,items,permission){
   msg(`Local repository: ${name}\nPublic SOLO rules and modes: ${items.length}\n\n${items.map(i=>i.name+' · '+(i.version||'?')).join('\n')}\n\nReturning to ChatGPT...`);
   if(!Number.isInteger(targetTab)||targetTab<=0)return;
   try{
-    await chrome.tabs.sendMessage(targetTab,{type:'SOLO_LOCAL_REPO_UPDATED',name,items:items.map(({content,...metadata})=>metadata),permission});
+    const reply=await chrome.tabs.sendMessage(targetTab,{type:'SOLO_LOCAL_REPO_UPDATED',name,items:items.map(({content,...metadata})=>metadata),permission});
+    if(!reply?.ok)throw new Error(reply?.error||'ChatGPT did not acknowledge the folder selection.');
     await chrome.tabs.update(targetTab,{active:true});
     const current=await chrome.tabs.getCurrent();
     if(current?.id) await chrome.tabs.remove(current.id);
@@ -219,8 +223,8 @@ async function readDroppedRoot(entry){
 }
 async function snapshot(name, items){
   if(!items.length)throw new Error('No matching SOLOLAST rule files found.');
-  // A snapshot takes priority over any previously selected native handle.
-  await forgetHandle();
+  // Never silently destroy a live or restorable directory selection.
+  if(await storedHandle())throw new Error('A repository handle is already saved. Use Restore Local Folder Access, choose a new live folder, or explicitly clear the existing selection before using snapshots.');
   await chrome.storage.local.remove(AUTO_KEY);
   await chrome.storage.local.set({[FALLBACK]:{name,items,scope:'SOLOLAST'}});
   await report(name,items.filter(i=>i.name.startsWith('_RULES_SOLOLAST_')),'snapshot');
@@ -270,7 +274,9 @@ input.addEventListener('change',async()=>{
     if(!handle)return;
     const p=await handle.queryPermission({mode:'read'});
     if(p==='granted'){
-      const items=await enumerate(handle);await report(handle.name,items,'granted');
+      // Opening the selector must not immediately return to the old folder.
+      grant.hidden=false;msg(`Saved local folder: ${handle.name} · live access granted.
+Click Restore Local Folder Access to reuse it, or select a different repository.`);
     }else{grant.hidden=false;msg(`Saved local folder: ${handle.name}\nClick Restore Local Folder Access or choose a different folder.`);}
   }catch(e){msg('Choose or drop a local repository folder.');}
 })();

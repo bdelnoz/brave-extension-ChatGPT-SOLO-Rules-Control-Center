@@ -7,10 +7,12 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.1
-# Date              : 2026-12-09 03:20:18 +0100
+# Version           : V7.6.5
+# Date              : 2026-12-10 21:09:54 +0100
 # Description       : MV3 current-blob CI and GitHub public SOLO services; local-repository browsing remains in the content script via File System Access.
-# Changelog         : V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
+# Changelog         : V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
+#                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
+#                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
 #                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
 #                     V7.5.0 - Canonical family versions, GitHub SOLOLAST paths, compact live Local/Remote comparison and dedicated DOC trigger.
 #                     V7.4.2 - Display mode labels without the family prefix; preserve alias identity and version metadata.
@@ -70,8 +72,8 @@
 */
 'use strict';
 
-const VERSION = '7.6.1';
-const CI_NAME = '_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
+const VERSION = '7.6.5';
+const CI_NAME = '_RULES_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
 const CI_RAW_URL = 'https://raw.githubusercontent.com/bdelnoz/regles_contextualisation/main/SOLOLAST/'+CI_NAME;
 const CI_API_ROOT = 'https://api.github.com/repos/bdelnoz/regles_contextualisation/contents/';
 const CI_API_URL = CI_API_ROOT+'SOLOLAST/'+CI_NAME;
@@ -100,54 +102,30 @@ async function getFreshCI(sender, source='remote') {
   if(source!=='remote') throw new Error('Invalid CI source.');
   const sourcePage = sender.url || sender.tab?.url || sender.origin || '';
   if (!isChatGPT(sourcePage)) throw new Error('Requests are allowed only from ChatGPT tabs.');
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 12000);
-  const cacheBuster = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
-  const requestUrl = `${CI_API_URL}?ref=main&solo_cache_bust=${encodeURIComponent(cacheBuster)}`;
-  try {
-    debug('Fetching current SOLOLAST through GitHub Contents API.');
-    const options = {
-      method: 'GET', cache: 'no-store', credentials: 'omit', redirect: 'error', signal: controller.signal,
-      headers: {
-        'Accept': 'application/vnd.github+json',
-        'X-GitHub-Api-Version': '2022-11-28',
-        'Cache-Control': 'no-cache, no-store, max-age=0',
-        'Pragma': 'no-cache'
-      }
-    };
-    let response = await fetch(requestUrl, options);
-    let resolvedUrl = CI_RAW_URL;
-    if(response.status===404){
-      response=await fetch(`${CI_API_ROOT}${CI_NAME}?ref=main&solo_cache_bust=${encodeURIComponent(cacheBuster)}`,options);
-      resolvedUrl='https://raw.githubusercontent.com/bdelnoz/regles_contextualisation/main/'+CI_NAME;
-    }
-    if (!response.ok) throw new Error(`GitHub Contents API returned HTTP ${response.status}`);
-    const payload = await response.json();
-    if (!payload || payload.type !== 'file' || payload.encoding !== 'base64' || typeof payload.content !== 'string')
-      throw new Error('GitHub Contents API returned an unexpected SOLOLAST object.');
-    const compact = payload.content.replace(/\s+/g, '');
-    const binary = atob(compact);
-    const rawBytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
-    const content = new TextDecoder('utf-8', {fatal:true}).decode(rawBytes);
-    const bytes = new TextEncoder().encode(content).length;
-    if (!content.trim() || bytes > MAX_CI_BYTES) throw new Error('Custom Instructions source is empty or larger than 30 KB.');
-    if (!/^[0-9a-f]{40}$/i.test(payload.sha || '')) throw new Error('GitHub did not return a valid current blob SHA.');
-    const version = content.match(/(?:CUSTOM INSTRUCTIONS\s+SOLO|\bCI)\s*0*(\d{1,5})\b/i);
-    debug(`GitHub current blob: sha=${payload.sha.slice(0,12)}, bytes=${bytes}, version=${version ? version[1] : 'unknown'}`);
-    return {
-      ok: true,
-      text: content,
-      url: resolvedUrl,
-      source: 'remote',
-      fetchedAt: new Date().toISOString(),
-      sourceVersion: version ? `CI${String(version[1]).padStart(3,'0')}` : null,
-      sourceSha: payload.sha,
-      cacheAge: null,
-      sourceTransport: 'github-contents-api'
-    };
-  } finally {
-    clearTimeout(timeout);
-  }
+  const payload = await githubJSON(CI_API_URL+'?ref=main', 'GitHub Contents API');
+  const resolvedUrl = CI_RAW_URL;
+  if (!payload || payload.type !== 'file' || payload.encoding !== 'base64' || typeof payload.content !== 'string')
+    throw new Error('GitHub Contents API returned an unexpected SOLOLAST object.');
+  const compact = payload.content.replace(/\s+/g, '');
+  const binary = atob(compact);
+  const rawBytes = Uint8Array.from(binary, ch => ch.charCodeAt(0));
+  const content = new TextDecoder('utf-8', {fatal:true}).decode(rawBytes);
+  const bytes = new TextEncoder().encode(content).length;
+  if (!content.trim() || bytes > MAX_CI_BYTES) throw new Error('Custom Instructions source is empty or larger than 30 KB.');
+  if (!/^[0-9a-f]{40}$/i.test(payload.sha || '')) throw new Error('GitHub did not return a valid current blob SHA.');
+  const version = content.match(/(?:CUSTOM INSTRUCTIONS\s+SOLO|\bCI)\s*0*(\d{1,5})\b/i);
+  debug(`GitHub current blob: sha=${payload.sha.slice(0,12)}, bytes=${bytes}, version=${version ? version[1] : 'unknown'}`);
+  return {
+    ok: true,
+    text: content,
+    url: resolvedUrl,
+    source: 'remote',
+    fetchedAt: new Date().toISOString(),
+    sourceVersion: version ? `CI${String(version[1]).padStart(3,'0')}` : null,
+    sourceSha: payload.sha,
+    cacheAge: null,
+    sourceTransport: 'github-contents-api'
+  };
 }
 
 function validateChatGPTSender(sender) {
@@ -155,24 +133,87 @@ function validateChatGPTSender(sender) {
   if (!isChatGPT(sourcePage)) throw new Error('Requests are allowed only from ChatGPT tabs.');
 }
 
-async function githubJSON(url, label) {
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
-  try {
-    const separator = url.includes('?') ? '&' : '?';
-    const requestUrl = `${url}${separator}solo_cache_bust=${encodeURIComponent(`${Date.now()}-${Math.random().toString(36).slice(2)}`)}`;
-    const response = await fetch(requestUrl, {
-      method:'GET', cache:'no-store', credentials:'omit', redirect:'error', signal:controller.signal,
-      headers:{
-        'Accept':'application/vnd.github+json',
-        'X-GitHub-Api-Version':'2022-11-28',
-        'Cache-Control':'no-cache, no-store, max-age=0',
-        'Pragma':'no-cache'
+// Fresh main/CI lookups are never served from an old commit or preview.
+const GITHUB_LIMIT_KEY='noxoz.solo.githubReadCooldown';
+let githubCooldown={until:0,reason:''};
+async function rememberGithubCooldown(until,reason){
+  if(until<=githubCooldown.until)return;
+  githubCooldown={until,reason};
+  try{await chrome.storage.session.set({[GITHUB_LIMIT_KEY]:githubCooldown});}catch{}
+}
+async function checkGithubCooldown(){
+  try{
+    const saved=(await chrome.storage.session.get(GITHUB_LIMIT_KEY))[GITHUB_LIMIT_KEY];
+    if(saved?.until>githubCooldown.until)githubCooldown=saved;
+  }catch{}
+  if(githubCooldown.until>Date.now())throw new Error('GitHub rate limit: '+githubCooldown.reason+'; retry after '+new Date(githubCooldown.until).toISOString()+'. No request sent.');
+}
+async function githubJSON(url,label){
+  await checkGithubCooldown();
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+    const response=await fetch(url,{method:'GET',cache:'no-store',credentials:'omit',redirect:'error',signal:controller.signal,headers:{
+      'Accept':'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28','Cache-Control':'no-cache, max-age=0'
+    }});
+    const remaining=response.headers.get('x-ratelimit-remaining');
+    const reset=response.headers.get('x-ratelimit-reset');
+    const retry=response.headers.get('retry-after');
+    const limit=response.headers.get('x-ratelimit-limit');
+    const resetMs=reset&&/^\d+$/.test(reset)?Number(reset)*1000:0;
+    if(!response.ok){
+      let detail='';try{const body=await response.json();detail=String(body?.message||'').replace(/[\r\n]+/g,' ').slice(0,300);}catch{}
+      const rate=response.status===429||(response.status===403&&(remaining==='0'||retry!==null||/rate limit|abuse detection/i.test(detail)));
+      if(rate){
+        const retryMs=retry===null?0:/^\d+$/.test(retry)?Date.now()+Number(retry)*1000:Date.parse(retry)||0;
+        const until=Math.max(Date.now()+60000,retryMs,remaining==='0'?resetMs:0);
+        await rememberGithubCooldown(until,remaining==='0'?'API quota exhausted':'server rate limit');
       }
-    });
-    if (!response.ok) throw new Error(`${label} returned HTTP ${response.status}`);
+      throw new Error(label+' returned HTTP '+response.status+(detail?': '+detail:'')+' [remaining='+ (remaining??'unknown') +'/'+(limit??'unknown')+', reset='+(resetMs?new Date(resetMs).toISOString():'unknown')+', Retry-After='+(retry??'not supplied')+']'+(rate?'; retry after '+new Date(githubCooldown.until).toISOString():''));
+    }
+    if(remaining==='0'&&resetMs>Date.now())await rememberGithubCooldown(resetMs,'API quota exhausted');
     return await response.json();
-  } finally { clearTimeout(timeout); }
+  }finally{clearTimeout(timeout);}
+}
+
+// Cache only the immutable directory of a verified commit, not the moving main ref.
+const immutableDirectories=new Map();
+async function githubDirectory(commitSha){
+  if(!/^[0-9a-f]{40}$/i.test(commitSha||''))throw new Error('Invalid GitHub commit SHA.');
+  if(immutableDirectories.has(commitSha))return immutableDirectories.get(commitSha);
+  const pending=(async()=>{
+    const data=await githubJSON(RULES_SOLOLAST_API+'?ref='+encodeURIComponent(commitSha),'GitHub SOLOLAST directory');
+    if(!Array.isArray(data))throw new Error('Invalid GitHub directory listing.');
+    return data;
+  })();
+  immutableDirectories.set(commitSha,pending);
+  while(immutableDirectories.size>4)immutableDirectories.delete(immutableDirectories.keys().next().value);
+  try{return await pending;}catch(e){if(immutableDirectories.get(commitSha)===pending)immutableDirectories.delete(commitSha);throw e;}
+}
+// Use the public raw endpoint only for files listed in an immutable Git tree.
+// Verify the exact Git blob SHA and size before using the contents. No stale
+// branch aliases, no API-limit bypass, no private file access or writes.
+async function readRuleBlob(name,commitSha){
+  if(!validatePublicRuleName(name)||!name.endsWith('.md'))throw new Error('Invalid public SOLO rule name.');
+  const entries=await githubDirectory(commitSha);
+  const entry=entries.find(e=>e?.type==='file'&&e.name===name);
+  if(!entry||!Number.isSafeInteger(entry.size)||entry.size<=0||entry.size>MAX_RULE_BYTES||!(/^[0-9a-f]{40}$/i.test(entry.sha||'')))throw new Error('Missing or invalid public rule in pinned commit: '+name);
+  const controller=new AbortController();
+  const timeout=setTimeout(()=>controller.abort(),15000);
+  try{
+    const url='https://raw.githubusercontent.com/'+REPO_OWNER+'/'+REPO_NAME+'/'+commitSha+'/SOLOLAST/'+encodeURIComponent(name);
+    const response=await fetch(url,{method:'GET',credentials:'omit',redirect:'error',signal:controller.signal,cache:'default'});
+    if(!response.ok)throw new Error('GitHub immutable file '+name+' returned HTTP '+response.status);
+    const bytes=new Uint8Array(await response.arrayBuffer());
+    if(bytes.length!==entry.size||bytes.length>MAX_RULE_BYTES)throw new Error('GitHub blob size mismatch: '+name);
+    const header=new TextEncoder().encode('blob '+bytes.length+'\0');
+    const gitBytes=new Uint8Array(header.length+bytes.length);gitBytes.set(header);gitBytes.set(bytes,header.length);
+    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-1',gitBytes)),b=>b.toString(16).padStart(2,'0')).join('');
+    if(digest.toLowerCase()!==entry.sha.toLowerCase())throw new Error('GitHub blob SHA mismatch: '+name);
+    const content=new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+    if(!content.trim())throw new Error('Empty public rule: '+name);
+    return {content,bytes:bytes.length,sha:entry.sha};
+  }finally{clearTimeout(timeout);}
 }
 
 function decodeGithubFile(payload, maxBytes, label) {
@@ -255,18 +296,17 @@ async function getMainCommitSha(sender) {
 }
 
 function validatePublicRuleName(name) {
-  return typeof name === 'string' && name.startsWith(RULE_PREFIX) && !name.includes('/') && !name.includes('\\') && name.length <= 180;
+  return typeof name === 'string' && name.startsWith(RULE_PREFIX) && name !== CI_NAME && !name.includes('/') && !name.includes('\\') && name.length <= 180;
 }
 
 async function getRuleAtCommit(name, commitSha) {
   if (!validatePublicRuleName(name)) throw new Error(`Invalid public SOLO rule name: ${String(name)}`);
   const encodedName = encodeURIComponent(name);
-  const payload = await githubJSON(`${RULES_SOLOLAST_API}/${encodedName}?ref=${encodeURIComponent(commitSha)}`, `GitHub rule ${name}`);
-  const decoded = decodeGithubFile(payload, MAX_RULE_BYTES, `Public SOLO rule ${name}`);
+  const decoded = await readRuleBlob(name,commitSha);
   return {
     name,
     version:detectRuleVersion(name, decoded.content),
-    sha:payload.sha,
+    sha:decoded.sha,
     size:decoded.bytes,
     commitSha,
     blobUrl:`https://github.com/${REPO_OWNER}/${REPO_NAME}/blob/${commitSha}/SOLOLAST/${encodedName}`
@@ -276,7 +316,7 @@ async function getRuleAtCommit(name, commitSha) {
 async function listPublicRules(sender, category='public') {
   if(!['public','modes'].includes(category))throw new Error('Invalid remote category.');
   const commitSha = await getMainCommitSha(sender);
-  const root = await githubJSON(`${RULES_SOLOLAST_API}?ref=${encodeURIComponent(commitSha)}`, 'GitHub SOLOLAST directory');
+  const root = await githubDirectory(commitSha);
   if (!Array.isArray(root)) throw new Error('GitHub SOLOLAST directory did not return a file list.');
   const names = root
     .filter(item => item?.type === 'file' && typeof item.name === 'string' && validLocalName(category,item.name))
@@ -301,17 +341,15 @@ async function downloadPublicRules(sender,names,category='public') {
   let combinedBytes=0;
   let resolved=unique;
   if(category==='modes'){
-    const entries=await githubJSON(`${RULES_SOLOLAST_API}?ref=${encodeURIComponent(commitSha)}`,'GitHub SOLOLAST directory');
+    const entries=await githubDirectory(commitSha);
     if(!Array.isArray(entries))throw new Error('Invalid GitHub directory listing.');
     resolved=resolveModeSelections(unique,entries.filter(e=>e?.type==='file'&&validLocalName('modes',e.name)).map(e=>e.name));
   }
   for (const name of resolved) {
-    const payload=await githubJSON(`${RULES_SOLOLAST_API}/${encodeURIComponent(name)}?ref=${encodeURIComponent(commitSha)}`,
-      `Download selected SOLO rule ${name}`);
-    const decoded=decodeGithubFile(payload,MAX_RULE_BYTES,`Download public SOLO rule ${name}`);
+    const decoded=await readRuleBlob(name,commitSha);
     combinedBytes+=decoded.bytes;
     if (combinedBytes>4*1024*1024) throw new Error('Selected GitHub rule contents exceed the 4 MiB batch limit.');
-    rules.push({name,version:detectRuleVersion(name,decoded.content),sha:payload.sha,
+    rules.push({name,version:detectRuleVersion(name,decoded.content),sha:decoded.sha,
       size:decoded.bytes,content:decoded.content,commitSha,
       blobUrl:`https://github.com/${REPO_OWNER}/${REPO_NAME}/blob/${commitSha}/SOLOLAST/${encodeURIComponent(name)}`});
   }
@@ -679,7 +717,7 @@ function validateLocalCategory(category) {
   if (!LOCAL_CATEGORIES.includes(category)) throw new Error('Invalid local category.');
 }
 async function localCategoryDirectory(handle,category) {
-  try { return await handle.getDirectoryHandle(category==='private'?'.private':'SOLOLAST',{create:false}); }
+  try { return await handle.getDirectoryHandle(category==='private'?'SOLO_rules_private':'SOLOLAST',{create:false}); }
   catch(e) { if(e.name==='NotFoundError') return null; throw e; }
 }
 function localCategoryVersion(category,name,content) {
@@ -701,7 +739,7 @@ async function localRules(sender,category='public') {
     return {ok:false,needsPermission:true,error:category==='private'?'Private rules require live read access to the selected repository.':'Select or restore live local repository read access first.'};
   }
   const dir=await localCategoryDirectory(handle,category),items=[];
-  if(!dir && category!=='private') throw new Error('SOLOLAST folder is missing from the selected repository root.');
+  if(!dir) throw new Error((category==='private'?'SOLO_rules_private':'SOLOLAST')+' folder is missing from the selected repository root.');
   if(dir) for await(const [name,entry] of dir.entries()) {
     if(entry.kind!=='file' || !validLocalName(category,name)) continue;
     const file=await entry.getFile();
@@ -807,7 +845,7 @@ async function compareModeVersions(sender){
     }catch(e){localError=String(e.message||e);}})(),
     (async()=>{try{
       const commit=await getMainCommitSha(sender);
-      const entries=await githubJSON(`${RULES_SOLOLAST_API}?ref=${encodeURIComponent(commit)}`,'GitHub SOLOLAST directory');
+      const entries=await githubDirectory(commit);
       if(!Array.isArray(entries))throw new Error('Invalid GitHub directory listing.');
       for(const entry of entries){
         if(entry?.type!=='file'||!validLocalName('modes',entry.name))continue;
@@ -831,7 +869,7 @@ async function resolveDedicatedMode(sender,source='local',family='DOC'){
   const label=family==='RA'?'Read Aloud':'Document';
   if(source==='remote'){
     const commit=await getMainCommitSha(sender);
-    const entries=await githubJSON(`${RULES_SOLOLAST_API}?ref=${encodeURIComponent(commit)}`,'GitHub SOLOLAST directory');
+    const entries=await githubDirectory(commit);
     if(!Array.isArray(entries))throw new Error('Invalid GitHub directory listing.');
     const names=entries.filter(e=>e?.type==='file'&&matcher.test(e.name)).map(e=>e.name);
     if(names.length!==1)throw new Error(names.length?`Several remote ${label} aliases found; ${family} requires exactly one.`:`Remote ${label} mode SOLOLAST alias not found.`);
@@ -958,6 +996,16 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   }
 
   if (!message || typeof message !== 'object') return false;
+  if(['SOLO_LOG_GET','SOLO_LOG_SET'].includes(message.type)){
+    (async()=>{
+      validateChatGPTSender(sender);
+      const id=sender.tab?.id;if(!Number.isInteger(id))throw new Error('Missing tab ID.');
+      const key='noxoz.solo.debugTab:'+id;
+      if(message.type==='SOLO_LOG_GET')return {ok:true,lines:(await chrome.storage.session.get(key))[key]||[]};
+      if(!Array.isArray(message.lines)||message.lines.length>500||message.lines.some(l=>typeof l!=='string')||message.lines.join('\n').length>250000)throw new Error('Invalid Developer log history.');
+      await chrome.storage.session.set({[key]:message.lines});return {ok:true};
+    })().then(sendResponse).catch(e=>sendResponse({ok:false,error:e.message}));return true;
+  }
   if(['SOLO_UI_TAB_GET','SOLO_UI_TAB_SET'].includes(message.type)){
     (async()=>{
       validateChatGPTSender(sender);const id=sender.tab?.id;if(!Number.isInteger(id))throw new Error('Missing tab ID.');
@@ -1084,4 +1132,4 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
   return false;
 });
 
-chrome.tabs.onRemoved.addListener(tabId=>{chrome.storage.session.remove(`noxoz.solo.uiTab:${tabId}`).catch(()=>{});});
+chrome.tabs.onRemoved.addListener(tabId=>{chrome.storage.session.remove([`noxoz.solo.uiTab:${tabId}`,`noxoz.solo.debugTab:${tabId}`]).catch(()=>{});});

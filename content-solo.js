@@ -7,10 +7,12 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.1
-# Date              : 2026-12-09 03:20:18 +0100
+# Version           : V7.6.5
+# Date              : 2026-12-10 21:09:54 +0100
 # Description       : 3-mode floating UI; account CI, GitHub public SOLO state sync, plus persistent local-repository public SOLO discovery.
-# Changelog         : V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
+# Changelog         : V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
+#                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
+#                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
 #                     V7.6.0 - Enable GitHub Remote modes, independent source selection, live mode comparison and source-aware RA/DOC.
 #                     V7.5.0 - Canonical family versions, GitHub SOLOLAST paths, compact live Local/Remote comparison and dedicated DOC trigger.
 #                     V7.4.2 - Display mode labels without the family prefix; preserve alias identity and version metadata.
@@ -72,11 +74,12 @@
   if (window.__NOXOZ_SOLO_V600__) return;
   window.__NOXOZ_SOLO_V600__ = true;
 
-  const VERSION = '7.6.1';
+  const VERSION = '7.6.5';
   const REPO_URL = 'https://github.com/bdelnoz/regles_contextualisation';
   const DONATE_URL = 'https://donate.stripe.com/6oUdRbfsifpQ8DzbbWfQI00';
-  const RAW_URL = 'https://github.com/bdelnoz/regles_contextualisation/blob/main/SOLOLAST/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
+  const RAW_URL = 'https://github.com/bdelnoz/regles_contextualisation/blob/main/SOLOLAST/_RULES_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
   const PUBLIC_RULE_PREFIX = '_RULES_SOLOLAST_';
+  const CI_ALIAS_NAME = '_RULES_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
   const STORAGE_KEY = 'noxoz_solo_control_center_v103_ui'; // Keep validated geometry across upgrades.
   const ACTIVE_RULES_KEY_PREFIX = 'noxoz_solo_active_public_rules_v300:';
   const ACTIVE_LOCAL_RULES_KEY_PREFIX = 'noxoz_solo_active_local_rules_v403:';
@@ -98,7 +101,27 @@
   };
   const ui = structuredClone(DEFAULTS);
   let panelVisible = false;
-  const events = []; // Ephemeral session only: reset on every tab load / runtime reinjection.
+  const events = []; // Per-tab browser session; survives page reload, not extension/browser restart.
+  let logWrites=Promise.resolve(), logRestored=false;
+  async function restoreLogs(){
+    try{
+      const result=await messageAsync({type:'SOLO_LOG_GET'});
+      if(!result?.ok||!Array.isArray(result.lines))throw new Error(result?.error||'Invalid log history.');
+      events.unshift(...result.lines.filter(l=>typeof l==='string'));
+      if(events.length>500)events.splice(0,events.length-500);
+    }catch(e){console.warn('[SOLO DEBUG] Log restore failed:',e.message);}
+    finally{logRestored=true;}
+  }
+  function persistLogs(){
+    if(!logRestored)return Promise.resolve(false);
+    const lines=events.slice();
+    logWrites=logWrites.catch(()=>false).then(async()=>{
+      const result=await messageAsync({type:'SOLO_LOG_SET',lines});
+      if(!result?.ok)throw new Error(result?.error||'Log save not acknowledged.');
+      return true;
+    }).catch(e=>{console.warn('[SOLO DEBUG] Log persistence failed:',e.message);return false;});
+    return logWrites;
+  }
   const ci = {text: null, url: RAW_URL, fetchedAt: null, busy: false, sourceVersion: null, cacheAge: null};
   const publicRules = {items: [], active: new Set(), activeContextKey: null, busy: false, listedAt: null, commitSha: null};
   const remotePreview = {items: [], busy: false};
@@ -198,7 +221,8 @@
     if (severity === 'DEBUG' && !advancedLogging) return;
     const formatted = `${stamp()} [${severity === 'WARN' ? 'WARNING' : severity}] ${message}`;
     events.push(formatted);
-    if (events.length > 500) events.splice(0, events.length - 500);
+    while(events.length>500||events.join('\n').length>250000)events.shift();
+    void persistLogs();
     if (severity === 'ERROR') console.error('[SOLO DEBUG]', formatted);
     else if (severity === 'WARN') console.warn('[SOLO DEBUG]', formatted);
     else console.debug('[SOLO DEBUG]', formatted);
@@ -346,7 +370,7 @@
       case 'reload': void reloadExtension();break;
       case 'pick-folder': void selectLocalRepositoryFolder();break;
       case 'clear-folder': void clearLocalRepositoryFolder();break;
-      case 'clear-log': events.length=0;if(logOutput)logOutput.textContent='';break;
+      case 'clear-log': events.length=0;if(logOutput)logOutput.textContent='';void persistLogs();break;
       case 'copy-log': void copyLogs();break;
       case 'export-log': void saveLogs();break;
     }
@@ -396,8 +420,8 @@
       const stored = await chrome.storage.local.get([key,localKey]);
       if(chatContextKey()!==key)return false;
       publicRules.activeContextKey=localRepo.activeContextKey=key;
-      publicRules.active = new Set(Array.isArray(stored[key]) ? stored[key].filter(name => typeof name === 'string' && name.startsWith(PUBLIC_RULE_PREFIX)) : []);
-      localRepo.active = new Set(Array.isArray(stored[localKey]) ? stored[localKey].filter(name => typeof name === 'string' && name.startsWith(PUBLIC_RULE_PREFIX)) : []);
+      publicRules.active = new Set(Array.isArray(stored[key]) ? stored[key].filter(name => typeof name === 'string' && name.startsWith(PUBLIC_RULE_PREFIX) && name !== CI_ALIAS_NAME) : []);
+      localRepo.active = new Set(Array.isArray(stored[localKey]) ? stored[localKey].filter(name => typeof name === 'string' && name.startsWith(PUBLIC_RULE_PREFIX) && name !== CI_ALIAS_NAME) : []);
       line(`Loaded public/local SOLO active state: ${publicRules.active.size}/${localRepo.active.size} rule(s).`, 'DEBUG');
     } catch (error) {
       if(chatContextKey()!==key)return false;
@@ -428,6 +452,7 @@
       localRepo.handle = result.name ? {kind:'directory'} : null; // UI state only; never a real FS handle.
       if (result.name) line(`Local repository status: ${result.name}; permission=${localRepo.permission}.`, 'DEBUG');
     } catch (error) {
+      localRepo.permission='unknown';
       line(`Local repository status failed: ${error.message}`, 'WARN');
     }
   }
@@ -466,7 +491,7 @@
     const result={public:[],private:[],modes:[],publicSource:value?.publicSource==='remote'?'remote':'local',modesSource:value?.modesSource==='remote'?'remote':'local'};
     const valid=n=>typeof n==='string'&&n.endsWith('.md')&&!/[\\/]/.test(n)&&n.length<=180;
     for(const category of LOCAL_GROUPS) if(Array.isArray(value?.[category])) {
-      result[category]=[...new Set(value[category].filter(n=>valid(n)&&(category==='modes'?MODE_NAME.test(n):category==='public'?n.startsWith('_RULES_SOLOLAST_')&&!n.includes('_MODE_'):n.startsWith('_RULES_PRIVATE_'))))];
+      result[category]=[...new Set(value[category].filter(n=>valid(n)&&(category==='modes'?MODE_NAME.test(n):category==='public'?n.startsWith(PUBLIC_RULE_PREFIX)&&n!==CI_ALIAS_NAME&&!n.includes('_MODE_'):n.startsWith('_RULES_PRIVATE_'))))];
     }
     // Migrate any selected public mode aliases into the independent Modes category.
     if(Array.isArray(value?.public))result.modes=[...new Set([...result.modes,...value.public.filter(n=>valid(n)&&MODE_NAME.test(n))])];
@@ -654,6 +679,8 @@
       comparison.rows=result.rows;
       if(!result.rows.length){status(result.localError||result.remoteError?'No mode versions available: '+[result.localError,result.remoteError].filter(Boolean).join(' / '):'No modes found on either source.','warning');return;}
       const outcomes=result.rows.map(row=>comparisonColors(row.local?.version,row.remote?.version).result);
+      const errors=[...new Set([result.localError,result.remoteError,...result.rows.flatMap(row=>[row.local?.error,row.remote?.error])].filter(Boolean))];
+      if(errors.length)line('Comparison details: '+errors.join(' | '),'WARN');
       status((result.localError||result.remoteError||outcomes.includes('unavailable'))?'Comparison incomplete — source/version unavailable.':outcomes.every(x=>x==='equal')?'Local / Remote versions match.':'Local / Remote version differences found.',!result.localError&&!result.remoteError&&outcomes.every(x=>x==='equal')?'success':'warning');
     }catch(e){if(generation===comparison.generation)status('Version comparison failed: '+e.message,'error');}
     finally{if(generation===comparison.generation){comparison.busy=false;render();}}
@@ -743,8 +770,8 @@
       el('div','solo-hint',localRepo.name? 'Selected local repo: '+localRepo.name:'No local repository selected yet.',parent);
     }
     btn('Update Account Custom Instructions','Fetch the current SOLOLAST Custom Instructions from selected source',fetchCI,parent,'solo-primary solo-wide');
-    const hint = el('div','solo-hint',ui.ciSource==='local'?'SOLOLAST/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md · live local':'Current GitHub blob · read-only source',parent);
-    hint.title = ui.ciSource==='local'?'SOLOLAST/_CUSTINST_SOLOLAST_CUSTOM_INSTRUCTIONS.md':RAW_URL;
+    const hint = el('div','solo-hint',ui.ciSource==='local'?'SOLOLAST/_RULES_SOLOLAST_CUSTOM_INSTRUCTIONS.md · live local':'Current GitHub blob · read-only source',parent);
+    hint.title = ui.ciSource==='local'?'SOLOLAST/_RULES_SOLOLAST_CUSTOM_INSTRUCTIONS.md':RAW_URL;
     if (ci.text) {
       const stampText = ci.fetchedAt ? new Date(ci.fetchedAt).toLocaleTimeString('en-GB',{hour12:false}) : 'now';
       el('div','solo-section-label',`PREVIEW · ${ci.sourceVersion || 'version unknown'} · ${ci.text.length} chars · ${stampText}`,parent);
@@ -1655,7 +1682,9 @@
       if (result.verified) {
         status(`Account CI overwritten and verified: ${ci.sourceVersion || 'SOLOLAST'}. Reloading page...`,'success');
         line('PATCH accepted; GET read-back matched BOTH CI fields. Reloading ChatGPT page so the updated account CI is active in the page session.', 'DEBUG');
-        setTimeout(() => window.location.reload(), 500);
+        if(!(await persistLogs())){
+          status('CI verified; page reload deferred because Developer log could not be saved. Reload manually when ready.','warning');
+        }else setTimeout(() => window.location.reload(), 500);
       } else {
         status(`Server accepted CI ${ci.sourceVersion || ''}; read-back unavailable. Check account settings.`,'warning');
         line(result.note || 'PATCH echoed exact text; independent verification unavailable.', 'WARN');
@@ -1683,6 +1712,7 @@
     root.id=ROOT_ID;
     root.setAttribute('aria-label','NoXoZ SOLO Control Center');root.setAttribute('data-noxoz-ui','');
     root.addEventListener('click',genericActions);installShellGeometry();
+    await restoreLogs();
     await loadLayout();
     await loadAdvancedLogging();
     await loadActiveRulesForCurrentChat();
@@ -1698,7 +1728,7 @@
       if(response?.ok && MODES.includes(response.mode)){assignMode(response.mode);panelVisible=true;}
     } catch(error){/* Default hidden if session state is unavailable. */}
     await messageAsync({type:'SOLO_UI_TAB_SET',mode:ui.displayMode,visible:panelVisible}).catch(()=>{});
-    line(`SOLO Control Center v${VERSION} initialized; new in-memory Developer DEBUG session.`, 'DEBUG');
+    line(`SOLO Control Center v${VERSION} initialized; per-tab Developer log restored.`, 'DEBUG');
     line('Account CI, GitHub public SOLO, local categories and user-configured Button Injection ready.');
     render();
     window.addEventListener('resize',setGeometry,{passive:true});
@@ -1714,13 +1744,16 @@
         resetComparison();
         localRepo.name = message.name || null;
         localRepo.handle = localRepo.name ? {kind:'directory'} : null;
-        localRepo.permission = message.permission || 'granted';
-        if (Array.isArray(message.items)) localRepo.items = message.items.filter(i=>!i.name.includes('_MODE_'));
+        localRepo.permission = 'unknown';
+        await restoreLocalRepository();
+        if (Array.isArray(message.items)) localRepo.items = message.items.filter(i=>i.name!==CI_ALIAS_NAME&&!i.name.includes('_MODE_'));
         else localRepo.items = [];
         localGroups.private.items=[];localGroups.modes.items=Array.isArray(message.items)?message.items.filter(i=>MODE_NAME.test(i.name)):[];
         await loadAutoConfig();
         if(localRepo.name&&(ui.mainTab==='private'||(ui.mainTab==='modes'&&ui.modesSource==='local')))await listLocalCategory(ui.mainTab);
-        status(localRepo.name?`Local repository selected: ${localRepo.name}.`:'Local repository selection cleared.','success');
+        if(!localRepo.name)status('Local repository selection cleared.','success');
+        else if(localRepo.permission==='granted')status(`Local repository selected: ${localRepo.name} · live access granted.`,'success');
+        else status(`Local repository: ${localRepo.name} · ${localRepo.permission}. Live access required for injection and Private.`,'warning');
         line(`Local repository selected using extension-origin picker: ${localRepo.name}.`, 'DEBUG');
         render();
         sendResponse({ok:true});
