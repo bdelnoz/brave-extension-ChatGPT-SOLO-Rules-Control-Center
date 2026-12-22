@@ -8,10 +8,16 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.6
-# Date              : 2026-12-10 22:07:55 +0100
-# Short Description : Approved functional and technical specifications — v6.0.0
-# Change History    : V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
+# Version           : V7.6.15
+# Date              : 2026-12-22 02:18:52 +0100
+# Short Description : Approved functional and technical specifications
+# Change History    : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+#                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
+#                     V7.6.10 - Red/green authenticated protected-mode status.
+#                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
+#                     V7.6.8 - Windows-only persistent local repository permission recovery; Linux behavior unchanged.
+#                     V7.6.7 - Right-edge floating buttons and vertically draggable OPE/SCR/CTX master group.
+#                     V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
 #                     V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
 #                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
 #                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
@@ -73,6 +79,59 @@
 #                     V1.0.7 (2026-10-11) - Stable account Custom Instructions baseline.
 ################################################################################
 -->
+
+# SOLO Control Center specifications — 7.6.15
+
+## Current release
+
+- Display levels use the Generic UI 7.0.3 host integration. Set Password and Password Set! have blue backgrounds and white text. A failed ZIP authentication changes the password button to red with white text.
+- A protected Markdown ZIP remains listed with a red dot until authenticated decryption succeeds. Successful decryption produces a green dot. Plain Markdown has no protection dot.
+- Public and mode sources support Local and Remote. Private rules remain local. CI has a dedicated workflow. Version comparison reads the Markdown content after decryption.
+- Protected files use a single Markdown entry in a WinZip AES-256 archive. The existing reader accepts AE-1 or AE-2, Store or Deflate within its size limits. Invalid or unsupported archives fail closed.
+- The same temporary password is used for protected SOLO files in the tab. Changing or clearing it resets protected status and previews. Injection uses the existing explicit workflow.
+- Windows repository permission recovery and Linux behavior remain as implemented. Generic UI modules and its reference ZIP remain at 7.0.3.
+
+See SECURITY.md for memory and authentication limitations and ARCHITECTURE.md for data flow.
+
+---
+
+# Historical release notes
+
+The following sections preserve earlier release records. Current behavior is described above.
+
+## v7.6.11 — Password button blue background (historical correction)
+
+- Set Password and Password Set! use a blue background with white text. A failed ZIP authentication keeps the button red with white text. The green file indicator remains unchanged.
+
+## v7.6.11 — Generalized protected SOLO files (2026-12-22 01:58:33 +0100)
+
+- Support .md.zip for existing SOLO public rules, private rules and modes, including CTX, SCRIPT, OP and Custom Instructions. Local and GitHub sources use the same authenticated WinZip AES-256 reader where available. Private rules remain local-only.
+- Preserve the original Markdown bytes and existing injection and comparison workflows. ZIPs stay listed with a red dot until authenticated decryption succeeds, then show a green dot.
+- Set Password remains blue when empty, white with blue text when set, and red with white text after a failed ZIP authentication. The error indicates that the password or archive should be checked. Setting a new password clears the error.
+- The password remains in tab memory only. Refresh, browser close and extension reload clear it. Generic UI and Windows/Linux folder permissions remain unchanged.
+
+## v7.6.10 — Protected mode status (2026-12-22 01:39:58 +0100)
+
+- Local and Remote mode lists show a red dot for locked AES-256 ZIPs and a green dot after successful authenticated decryption. Wrong or missing passwords and damaged archives remain red. Plain Markdown has no dot.
+- Changing or clearing the password resets protected statuses until the next successful list. Password lifetime and all other behavior remain unchanged.
+
+## v7.6.9 — Protected modes (2026-12-21 22:48:42 +0100)
+
+- Modes Local/Remote support .md.zip (single Markdown file, WinZip AES-256 AE-1/AE-2, Store or Deflate). Authentication and bounded decompression use local memory only. Locked files remain listed with a red dot; no plaintext fallback. Preview, version comparison and explicit injection use the authenticated Markdown.
+- MAXI USER/MAXI DEV display Set Password / Password Set! (blue/white) next to Dev/User, before Reload X. Password entry is an extension-origin dialog; no password is stored or logged. One password per ChatGPT tab document; refresh, close and extension reload clear the in-memory password and decrypted previews. Injection intentionally transfers the selected plaintext to the ChatGPT composer using the existing clipboard pipeline.
+- Generic UI 7.0.3 and 7.6.8 Windows/Linux repository permission behavior remain unchanged.
+
+## v7.6.8 — Windows repository permissions (2026-12-21 20:35:06 +0100)
+
+- On Windows only, verify the live read grant 6.5 seconds after closing the repository picker. If the grant was temporary, reopen the selector once for explicit Restore Local Folder Access; choose Allow on every visit if the browser offers it. No permanently open picker tab, no new browser permissions, no filesystem writes.
+- Linux selection/restore behavior, Generic UI, injection and version comparison remain unchanged. Actual persistent access depends on browser support and user consent; no retry loop if the browser does not grant persistent access.
+
+## v7.6.7 — Right-edge floating buttons and master group (2026-12-21 19:47:24 +0100)
+
+- All six existing floating injection buttons remain docked to the right of the browser viewport on resize, maximize, restore and fullscreen changes. The independent S, RA and DOC buttons retain their own vertical positions.
+- OPE, SCR and CTX form one vertical blue-bordered group, in that order, with the original 34px buttons, 6px spacing, colors and individual click actions. Drag any of the three buttons or the frame to move only the group; dragging does not submit rules. Horizontal dragging cannot undock any button.
+- The master group remembers its vertical position separately. On upgrade it uses the saved OPE height if present (otherwise SCR or CTX adjusted to their positions in the group); existing S, RA and DOC heights are reused. The legacy horizontal coordinates are ignored. Temporary viewport clamping or separation of overlapping units does not overwrite the saved heights. When enough space exists, a drag uses the nearest non-overlapping vertical slot; very short viewports cannot show all six without overlap.
+- The host CSS and placement/drag logic are the only functional changes. Generic UI v7.0.3, injection preambles, sources, filesystem permissions, attachments and all submission behavior remain unchanged. Intended for Chromium/Brave/Chrome on Windows and Linux; real browser acceptance remains required.
 
 ## v7.6.6 — English injection messages (2026-12-10 22:07:55 +0100)
 
@@ -174,7 +233,7 @@ RA shall read exactly `SOLOLAST/_RULES_SOLOLAST_CONTEXTUALISATION_MODE_READ_ALOU
 - No new browser permissions; Generic UI v7.0.3 is preserved byte for byte. Public Remote remains on the existing root path until repository migration. Chromium is the reference; Chrome and Brave use the same extension subject to native folder API availability.
 
 
-# NoXoZ SOLO Control Center — Specifications v7.6.6
+# NoXoZ SOLO Control Center — Specifications v7.6.15
 
 > **Historical v7.2.0 behavior:** One local file per correlated LOAD/RELOAD turn, then a final selective SOLO reset. Superseded by 109–116 (grouped injection); 117–120 add optional diagnostics.
 

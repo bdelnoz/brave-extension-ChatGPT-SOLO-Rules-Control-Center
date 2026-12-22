@@ -8,10 +8,16 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.6
-# Date              : 2026-12-10 22:07:55 +0100
+# Version           : V7.6.15
+# Date              : 2026-12-22 02:18:52 +0100
 # Short Description : Privacy and data handling
-# Change History    : V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
+# Change History    : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+#                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
+#                     V7.6.10 - Red/green authenticated protected-mode status.
+#                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
+#                     V7.6.8 - Windows-only persistent local repository permission recovery; Linux behavior unchanged.
+#                     V7.6.7 - Right-edge floating buttons and vertically draggable OPE/SCR/CTX master group.
+#                     V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
 #                     V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
 #                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
 #                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
@@ -75,6 +81,32 @@
 #                     V1.0.7 (2026-10-11) - Stable account Custom Instructions baseline.
 ################################################################################
 -->
+
+# Privacy and data handling — 7.6.15
+
+- The extension reads the selected local repository with browser-managed permission. Source files are not rewritten. Private rules are read locally.
+- Remote public reads use GitHub endpoints. GitHub receives normal network request metadata. Remote rule content is verified against the pinned Git blob metadata where the rule reader applies.
+- The password and decrypted previews are held in browser memory during use. The password is not written to extension storage or logs. See SECURITY.md for cleanup boundaries and limitations.
+- Explicit injection transfers selected plaintext through the clipboard and into the ChatGPT composer. The clipboard can be replaced and the submitted content is subject to ChatGPT data handling. CI Apply updates account Custom Instructions after confirmation.
+- Extension storage retains preferences, folder handles where supported, selection metadata and bounded developer diagnostics. Session storage is used for tab state and logs. Avoid sharing diagnostic logs without reviewing filenames and other context.
+- The debugger permission supports the existing native paste workflow. Browser permissions and repository access remain subject to browser and user controls.
+
+---
+
+# Historical release notes
+
+The following sections preserve earlier release records. Current behavior is described above.
+
+## v7.6.9 — Protected modes (2026-12-21 22:48:42 +0100)
+
+- Modes Local/Remote support .md.zip (single Markdown file, WinZip AES-256 AE-1/AE-2, Store or Deflate). Authentication and bounded decompression use local memory only. Locked files remain listed with a red dot; no plaintext fallback. Preview, version comparison and explicit injection use the authenticated Markdown.
+- MAXI USER/MAXI DEV display Set Password / Password Set! (blue/white) next to Dev/User, before Reload X. Password entry is an extension-origin dialog; no password is stored or logged. One password per ChatGPT tab document; refresh, close and extension reload clear the in-memory password and decrypted previews. Injection intentionally transfers the selected plaintext to the ChatGPT composer using the existing clipboard pipeline.
+- Generic UI 7.0.3 and 7.6.8 Windows/Linux repository permission behavior remain unchanged.
+
+## v7.6.8 — Windows repository permissions (2026-12-21 20:35:06 +0100)
+
+- On Windows only, verify the live read grant 6.5 seconds after closing the repository picker. If the grant was temporary, reopen the selector once for explicit Restore Local Folder Access; choose Allow on every visit if the browser offers it. No permanently open picker tab, no new browser permissions, no filesystem writes.
+- Linux selection/restore behavior, Generic UI, injection and version comparison remain unchanged. Actual persistent access depends on browser support and user consent; no retry loop if the browser does not grant persistent access.
 
 ## v7.6.5 — French baseline maintenance (2026-12-10 21:09:54 +0100)
 

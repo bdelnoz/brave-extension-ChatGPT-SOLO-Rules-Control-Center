@@ -11,3 +11,8 @@ Read `GENERIC_UI_SPECIFICATIONS.md` in full. Keep the delivered ZIP immutable in
 7. Test each mode, all host actions, reload, drag, resize, split, idle visibility and active jobs. Do not import the ChatGPT Export business implementation into another extension.
 
 Version: 7.0.3. This is a reference adapter contract; integration into other extensions requires their existing host state/action wiring. No browser permission is added by the generic library itself.
+
+
+## SOLO host integration — 7.6.15
+
+The SOLO Control Center uses Generic UI 7.0.3 through host-owned configuration and styling. Password controls and ZIP status belong to the host. The generic runtime modules and reference ZIP remain unchanged. See ../ARCHITECTURE.md and ../SPECIFICATIONS.md for current host behavior.

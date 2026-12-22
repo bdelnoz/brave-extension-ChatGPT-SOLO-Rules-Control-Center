@@ -7,10 +7,16 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.6
-# Date              : 2026-12-10 22:07:55 +0100
+# Version           : V7.6.15
+# Date              : 2026-12-22 02:18:52 +0100
 # Description       : 3-mode floating UI; account CI, GitHub public SOLO state sync, plus persistent local-repository public SOLO discovery.
-# Changelog         : V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
+# Changelog         : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+#                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
+#                     V7.6.10 - Red/green authenticated protected-mode status.
+#                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
+#                     V7.6.8 - Windows-only persistent local repository permission recovery; Linux behavior unchanged.
+#                     V7.6.7 - Right-edge floating buttons and vertically draggable OPE/SCR/CTX master group.
+#                     V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
 #                     V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
 #                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
 #                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
@@ -75,7 +81,7 @@
   if (window.__NOXOZ_SOLO_V600__) return;
   window.__NOXOZ_SOLO_V600__ = true;
 
-  const VERSION = '7.6.6';
+  const VERSION = '7.6.15';
   const REPO_URL = 'https://github.com/bdelnoz/regles_contextualisation';
   const DONATE_URL = 'https://donate.stripe.com/6oUdRbfsifpQ8DzbbWfQI00';
   const RAW_URL = 'https://github.com/bdelnoz/regles_contextualisation/blob/main/SOLOLAST/_RULES_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
@@ -131,14 +137,39 @@
   const modePreview={items:[],busy:false};
   const localRepo = {handle: null, name: null, permission: 'unknown', items: [], active:new Set(), activeContextKey:null, busy: false, listedAt: null};
   const LOCAL_GROUPS = ['public','private','modes'];
-  const MODE_NAME = /^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)_MODE_[A-Z0-9_]+\.md$/;
+  const MODE_NAME = /^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)_MODE_[A-Z0-9_]+\.md(?:\.zip)?$/;
+  const isProtectedMode=name=>typeof name==='string'&&/^_RULES_(?:SOLOLAST_|PRIVATE_)[^/\\]+\.md\.zip$/i.test(name);
+  const modeMarkdownName=name=>isProtectedMode(name)?name.slice(0,-4):name;
+  let modePassword=''; // Only this isolated content-script document; never storage.
+  let passwordEpoch=0, passwordFailed=false;
+  function clearModeSecrets(password=''){
+    modePassword=password;passwordFailed=false;passwordEpoch++;
+    modePreview.items=[];remotePreview.items=[];if(ci.protected){ci.text=null;ci.protected=false;}modeComparison.generation++;modeComparison.rows=[];modeComparison.busy=false;
+    for(const group of [localGroups.public,localGroups.private,localGroups.modes,publicRules,remoteModes])group.items=group.items.map(r=>isProtectedMode(r.name)?{...r,decrypted:false,version:null,error:password?'List again to unlock.':'Password required. Use Set Password.'}:r);
+  }
+  window.addEventListener('pagehide',()=>{clearModeSecrets();render();});
+  function protectedDot(parent,decrypted=false){
+    const dot=el('span','solo-protected-dot',null,parent);
+    dot.dataset.state=decrypted?'unlocked':'locked';
+    dot.title=decrypted?'AES-256 ZIP decrypted':'AES-256 ZIP locked';
+    dot.setAttribute('aria-label',dot.title);
+  }
+  async function openModePassword(){
+    try{const reply=await messageAsync({type:'SOLO_OPEN_MODE_PASSWORD'});if(!reply?.ok)throw new Error('Could not open password dialog.');}
+    catch(e){status(e.message,'error');}
+  }
   const READ_ALOUD_MODE_NAME = /^_RULES_SOLOLAST_CONTEXTUALISATION_MODE_(?:\d+_)?READ_ALOUD\.md$/;
   const DOCUMENT_MODE_NAME = /^_RULES_SOLOLAST_CONTEXTUALISATION_MODE_(?:\d+_)?(?:(?:(?:CREATION|PRODUCTION|GENERATION)_(?:DE_|DES_)?)?(?:DOCUMENTS?|DOCUMENTAIRE|DOCUMENTATION|BUREAUTIQUE)(?:_(?:CREATION|PRODUCTION|GENERATION|PDF|MARKDOWN|DOCX|WORD|MD|ET|AND|DE|DES|FORMATS?|BUREAUTIQUES?))*|DOCUMENT_CREATION_PDF_DOCX_MD|CREATION_(?:PDF|MARKDOWN|DOCX|WORD)(?:_(?:PDF|MARKDOWN|DOCX|WORD|MD|ET|AND))*)\.md$/;
-  const modeAliasIdentity=name=>MODE_NAME.test(name)?name.replace(/_MODE_\d+_/,'_MODE_'):null;
-  const dedicatedModeMatches=(family,name)=>(family==='RA'?READ_ALOUD_MODE_NAME:DOCUMENT_MODE_NAME).test(name);
+  function publicSelectionName(name,available){
+    if(available.includes(name))return name;
+    const matches=available.filter(n=>modeMarkdownName(n)===modeMarkdownName(name)&&(!isProtectedMode(name)||isProtectedMode(n)));
+    return matches.length===1?matches[0]:name;
+  }
+  const modeAliasIdentity=name=>MODE_NAME.test(modeMarkdownName(name))?modeMarkdownName(name).replace(/_MODE_\d+_/,'_MODE_'):null;
+  const dedicatedModeMatches=(family,name)=>(family==='RA'?READ_ALOUD_MODE_NAME:DOCUMENT_MODE_NAME).test(modeMarkdownName(name));
   function modeSelectionName(name,available){
     if(available.includes(name))return name;
-    const candidates=available.filter(candidate=>modeAliasIdentity(candidate)===modeAliasIdentity(name));
+    const candidates=available.filter(candidate=>modeAliasIdentity(candidate)===modeAliasIdentity(name)&&(!isProtectedMode(name)||isProtectedMode(candidate)));
     return candidates.length===1?candidates[0]:name;
   }
   const localGroups = {public:localRepo,private:{items:[],active:new Set(),busy:false},modes:{items:[],active:new Set(),busy:false}};
@@ -395,11 +426,11 @@
 
   // Shared display-only formatter for local and future remote mode lists.
   // Keep the canonical alias intact for lookup, selection and injection.
-  const modeDisplayName = name => MODE_NAME.test(name)
-    ? name.replace(/^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)_/, '').replace(/\.md$/, '').replaceAll('_',' ')
+  const modeDisplayName = name => MODE_NAME.test(modeMarkdownName(name))
+    ? modeMarkdownName(name).replace(/^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)_/, '').replace(/\.md$/, '').replaceAll('_',' ')
     : null;
   const displayRuleName = name => modeDisplayName(name) ?? (name.startsWith(PUBLIC_RULE_PREFIX)
-    ? name.slice(PUBLIC_RULE_PREFIX.length).replace(/\.[^.]+$/u, '')
+    ? modeMarkdownName(name).slice(PUBLIC_RULE_PREFIX.length).replace(/\.[^.]+$/u, '')
     : name);
   const humanBytes = bytes => bytes >= 1024 ? `${Math.round(bytes / 1024)} KB` : `${bytes} B`;
 
@@ -486,16 +517,16 @@
   }
 
   function localDisplayName(name) {
-    return modeDisplayName(name) ?? name.replace(/^_RULES_SOLOLAST_|^_RULES_PRIVATE_SOLO\d+_/,'').replace(/\.md$/i,'').replaceAll('_',' ');
+    return modeDisplayName(name) ?? modeMarkdownName(name).replace(/^_RULES_SOLOLAST_|^_RULES_PRIVATE_SOLO\d+_/,'').replace(/\.md$/i,'').replaceAll('_',' ');
   }
   function sanitizeAuto(value) {
     const result={public:[],private:[],modes:[],publicSource:value?.publicSource==='remote'?'remote':'local',modesSource:value?.modesSource==='remote'?'remote':'local'};
-    const valid=n=>typeof n==='string'&&n.endsWith('.md')&&!/[\\/]/.test(n)&&n.length<=180;
+    const valid=n=>typeof n==='string'&&(n.endsWith('.md')||isProtectedMode(n))&&!/[\\/]/.test(n)&&n.length<=180;
     for(const category of LOCAL_GROUPS) if(Array.isArray(value?.[category])) {
-      result[category]=[...new Set(value[category].filter(n=>valid(n)&&(category==='modes'?MODE_NAME.test(n):category==='public'?n.startsWith(PUBLIC_RULE_PREFIX)&&n!==CI_ALIAS_NAME&&!n.includes('_MODE_'):n.startsWith('_RULES_PRIVATE_'))))];
+      result[category]=[...new Set(value[category].filter(n=>valid(n)&&(category==='modes'?MODE_NAME.test(modeMarkdownName(n)):category==='public'?n.startsWith(PUBLIC_RULE_PREFIX)&&modeMarkdownName(n)!==CI_ALIAS_NAME&&!n.includes('_MODE_'):n.startsWith('_RULES_PRIVATE_'))))];
     }
     // Migrate any selected public mode aliases into the independent Modes category.
-    if(Array.isArray(value?.public))result.modes=[...new Set([...result.modes,...value.public.filter(n=>valid(n)&&MODE_NAME.test(n))])];
+    if(Array.isArray(value?.public))result.modes=[...new Set([...result.modes,...value.public.filter(n=>valid(n)&&MODE_NAME.test(modeMarkdownName(n)))])];
     return result;
   }
   async function loadAutoConfig() {
@@ -507,8 +538,8 @@
     autoSaving=true;
     try {
       await loadAutoConfig();
-      const available=category==='modes'?(autoConfig.modesSource==='remote'?remoteModes.items:localGroups.modes.items).map(r=>r.name):[];
-      const next=new Set(autoConfig[category].map(n=>category==='modes'?modeSelectionName(n,available):n));
+      const available=category==='modes'?(autoConfig.modesSource==='remote'?remoteModes.items:localGroups.modes.items).map(r=>r.name):category==='public'?(autoConfig.publicSource==='remote'?publicRules.items:localGroups.public.items).map(r=>r.name):[];
+      const next=new Set(autoConfig[category].map(n=>category==='modes'?modeSelectionName(n,available):category==='public'?publicSelectionName(n,available):n));
       if(checked) next.add(name); else next.delete(name);
       const value=sanitizeAuto({...autoConfig,[category]:[...next]});
       if(checked && autoCount(value)>MAX_RULE_SELECTION)throw new Error(`Maximum ${MAX_RULE_SELECTION} files across Public, Private and Modes. Deselect another file first.`);
@@ -522,8 +553,8 @@
     const section=el('div','solo-auto-section',null,parent);
     el('div','solo-section-label',`BUTTON INJECTION — ${category==='public'?autoConfig.publicSource.toUpperCase():category.toUpperCase()+' '+(category==='modes'?autoConfig.modesSource.toUpperCase():'LOCAL')} (${autoCount(autoConfig)}/${MAX_RULE_SELECTION})`,section);
     const items=category==='public'&&autoConfig.publicSource==='remote'?publicRules.items:category==='modes'&&autoConfig.modesSource==='remote'?remoteModes.items:localGroups[category].items;
-    const selected=category==='modes'?autoConfig.modes.map(n=>modeSelectionName(n,items.map(r=>r.name))):autoConfig[category];
-    const names=category==='public'?sortPublic([...new Set([...PUBLIC_AUTO_NAMES,...items.map(r=>r.name),...autoConfig.public])]):[...new Set([...items.map(r=>r.name),...selected])];
+    const selected=category==='modes'?autoConfig.modes.map(n=>modeSelectionName(n,items.map(r=>r.name))):category==='public'?autoConfig.public.map(n=>publicSelectionName(n,items.map(r=>r.name))):autoConfig[category];
+    const names=category==='public'?sortPublic([...new Set([...PUBLIC_AUTO_NAMES.map(n=>publicSelectionName(n,items.map(r=>r.name))),...items.map(r=>r.name),...selected])]):[...new Set([...items.map(r=>r.name),...selected])];
     if(!names.length) el('p','solo-hint','List files from the selected source to configure Button Injection.',section);
     for(const name of names) {
       const row=el('label','solo-auto-row',null,section);
@@ -532,7 +563,8 @@
       check.addEventListener('change',()=>void setAutoRule(category,name,check.checked));
       const text=el('span','',localDisplayName(name),row);text.title=name;
       const metadata=(category==='public'&&autoConfig.publicSource==='remote'?publicRules.items:category==='modes'&&autoConfig.modesSource==='remote'?remoteModes.items:localGroups[category].items).find(r=>r.name===name);
-      if(metadata)el('span','solo-rule-meta',`${metadata.version||'unknown'} · ${humanBytes(metadata.size||0)}`,row);
+      if(isProtectedMode(name))protectedDot(text,metadata?.decrypted===true);
+      if(metadata){const info=el('span','solo-rule-meta',`${metadata.error?'Locked':metadata.version||'unknown'} · ${humanBytes(metadata.size||0)}`,row);if(metadata.error)info.title=metadata.error;}
     }
     el('div','solo-hint','Click the floating green S to send all selected Public, Private and Modes files together: one native Ctrl+Shift+V and one Send. Public and Modes each use their selected source; Private is always local. Keep this tab focused; the clipboard is replaced. Local files require live folder access. CTX, SCR and OPE each inject only their own public family from the same Local/Remote source, independently of checkboxes. RA and DOC inject and activate their modes from the selected Modes source independently of checkboxes.',section);
   }
@@ -557,7 +589,7 @@
       localRepo.permission=result.permission||'granted';
       group.items=result.items||[];
       group.listedAt=new Date().toISOString();
-      status(`Local ${category}: ${group.items.length} file(s) · ${localRepo.permission==='snapshot'?'snapshot, reselect for fresh files':'live'}.`,'success');
+      const locked=group.items.filter(r=>r.protected&&r.error);status(locked.length?`Local ${category}: ${group.items.length} file(s). ${locked.length} protected mode(s): ${locked[0].error}`:`Local ${category}: ${group.items.length} file(s) · ${localRepo.permission==='snapshot'?'snapshot, reselect for fresh files':'live'}.`,locked.length?'warning':'success');
     } catch(e){status(`Local ${category} listing failed: ${e.message}`,'error');}
     finally{group.busy=false;render();}
   }
@@ -570,6 +602,7 @@
     const listButton=btn(`List ${label} from Local Repo`,'Read matching files from the selected local repository',()=>void listLocalCategory(category),parent,'solo-primary solo-wide');
     listButton.disabled=group.busy;
     if(category!=='private')renderComparison(parent,category);
+    if(category==='modes')renderModePreview(parent,'local');
     renderAutoSection(parent,category);
   }
 
@@ -585,7 +618,7 @@
     preview.disabled=publicRules.busy||injectionBusy||!autoConfig.public.length;
     for (const rule of remotePreview.items) {
       const detail=el('details','solo-remote-rule-preview',null,parent);
-      el('summary','',`${displayRuleName(rule.name)} · ${rule.version||'unknown'} · ${humanBytes(rule.size)}`,detail);
+      const summary=el('summary','',`${displayRuleName(rule.name)} · ${rule.version||'unknown'} · ${humanBytes(rule.size)}`,detail);if(isProtectedMode(rule.name))protectedDot(summary,rule.decrypted===true);
       el('pre','solo-rule-snippet',(rule.content||'').slice(0,1700),detail);
     }
   }
@@ -595,14 +628,17 @@
     list.disabled=remoteModes.busy;
     renderComparison(parent,'modes');
     el('div','solo-hint','Live GitHub Contents API · SOLOLAST/',parent);
-    const preview=btn('Preview Selected Modes','Read selected modes without injecting',previewSelectedModes,parent,'solo-secondary solo-wide');
-    preview.disabled=remoteModes.busy||modePreview.busy||injectionBusy||!autoConfig.modes.length;
+    renderModePreview(parent,'remote');
+    renderAutoSection(parent,'modes');
+  }
+  function renderModePreview(parent,source){
+    const preview=btn('Preview Selected Modes','Read selected modes without injecting',()=>previewSelectedModes(source),parent,'solo-secondary solo-wide');
+    preview.disabled=remoteModes.busy||localGroups.modes.busy||modePreview.busy||injectionBusy||!autoConfig.modes.length;
     for(const rule of modePreview.items){
       const detail=el('details','solo-remote-rule-preview',null,parent);
-      el('summary','',`${displayRuleName(rule.name)} · ${rule.version||'unknown'} · ${humanBytes(rule.size)}`,detail);
+      const summary=el('summary','',`${displayRuleName(rule.name)} · ${rule.version||'unknown'} · ${humanBytes(rule.size)}`,detail);if(isProtectedMode(rule.name))protectedDot(summary,rule.decrypted===true);
       el('pre','solo-rule-snippet',(rule.content||'').slice(0,1700),detail);
     }
-    renderAutoSection(parent,'modes');
   }
   async function listRemoteModes(){
     if(remoteModes.busy)return;
@@ -612,24 +648,24 @@
       const result=await messageAsync({type:'SOLO_LIST_PUBLIC_RULES',category:'modes'});
       if(!result?.ok)throw new Error(result?.error||'Mode listing failed.');
       remoteModes.items=result.rules;remoteModes.commitSha=result.commitSha;remoteModes.listedAt=result.fetchedAt;
-      status(`Remote SOLO modes listed: ${result.rules.length}.`,'success');
+      const locked=result.rules.filter(r=>r.protected&&r.error);status(locked.length?`Remote SOLO modes listed: ${result.rules.length}. ${locked.length} protected mode(s): ${locked[0].error}`:`Remote SOLO modes listed: ${result.rules.length}.`,locked.length?'warning':'success');
     }catch(e){status('Remote mode listing failed: '+e.message,'error');}
     finally{remoteModes.busy=false;render();}
   }
-  async function previewSelectedModes(){
-    if(remoteModes.busy||modePreview.busy||injectionBusy)return;
+  async function previewSelectedModes(source='remote'){
+    if(remoteModes.busy||localGroups.modes.busy||modePreview.busy||injectionBusy)return;
     modePreview.busy=true;modePreview.items=[];
     try{
-      const result=await messageAsync({type:'SOLO_DOWNLOAD_PUBLIC_RULES',category:'modes',names:[...autoConfig.modes]});
+      const result=await messageAsync({type:source==='local'?'SOLO_PREPARE_LOCAL_RULES':'SOLO_DOWNLOAD_PUBLIC_RULES',category:'modes',names:[...autoConfig.modes]});
       if(!result?.ok)throw new Error(result?.error||'Mode preview failed.');
-      modePreview.items=result.rules;status('Remote mode preview ready; nothing injected.','success');
+      modePreview.items=result.rules;status('Mode preview ready; nothing injected.','success');
     }catch(e){status('Remote mode preview failed: '+e.message,'error');}
     finally{modePreview.busy=false;render();}
   }
   async function selectModesSource(source){
     if(!['local','remote'].includes(source)||autoSaving||injectionBusy)return;
     autoSaving=true;
-    try{await loadAutoConfig();const next={...autoConfig,modesSource:source};await chrome.storage.local.set({[AUTO_KEY]:next});autoConfig=next;ui.modesSource=source;status(`Button Injection modes source: ${source}.`,'success');}
+    try{await loadAutoConfig();modePreview.items=[];const next={...autoConfig,modesSource:source};await chrome.storage.local.set({[AUTO_KEY]:next});autoConfig=next;ui.modesSource=source;status(`Button Injection modes source: ${source}.`,'success');}
     catch(e){status('Modes source preference failed: '+e.message,'error');}
     finally{autoSaving=false;render();}
   }
@@ -657,7 +693,7 @@
       const label=localDisplayName(row.name);
       const colors=comparisonColors(row.local?.version,row.remote?.version);
       const line=el('div','solo-compare-row',null,box);
-      el('span','solo-compare-name',label,line);
+      const compareName=el('span','solo-compare-name',label,line);if(row.local?.protected||row.remote?.protected)protectedDot(compareName,[row.local,row.remote].filter(v=>v?.protected).every(v=>v.decrypted===true));
       for(const side of ['local','remote']){
         const value=row[side],kind=colors[side];
         const node=el('span','solo-compare-version',value?.version||'N/A',line);
@@ -804,6 +840,17 @@
   }
   function renderMaxi() {
     root.innerHTML=generic.maxiLayout(generic.header(uiProxy(),{name:'SOLO Control Center',version:VERSION}),'','',isDev(),ui.developerSplit);
+    const modeButton=root.querySelector('[data-action="toggle-dev"]');
+    if(modeButton){
+      modeButton.classList.add('solo-mode-toggle');
+      const passwordButton=el('button','cgx-head-btn solo-password-btn',modePassword?'Password Set!':'Set Password');
+      passwordButton.type='button';passwordButton.dataset.state=passwordFailed?'error':modePassword?'set':'empty';passwordButton.title=passwordFailed?'ZIP decryption failed. Check the password or archive.':'Manage the protected SOLO password for this tab';
+      passwordButton.addEventListener('click',event=>{event.stopPropagation();void openModePassword();});
+      passwordButton.addEventListener('pointerdown',event=>event.stopPropagation());
+      passwordButton.setAttribute('aria-pressed',String(!!modePassword));
+      passwordButton.disabled=injectionBusy||modePreview.busy||localGroups.modes.busy||remoteModes.busy||modeComparison.busy;
+      modeButton.insertAdjacentElement('afterend',passwordButton);
+    }
     const user=root.querySelector('.noxoz-ui-user-pane');statusBar(user);
     content=el('div','solo-content',null,user);contentSection(content);addDonate(content);
     if(isDev()) {
@@ -833,11 +880,26 @@
     line(panel.hidden?'About hidden':'About displayed');
   }
   function messageAsync(message) {
+    const protectedRequest=['SOLO_COMPARE_MODE_VERSIONS','SOLO_COMPARE_PUBLIC_VERSIONS','SOLO_LOCAL_REPO_LIST','SOLO_LIST_PUBLIC_RULES','SOLO_DOWNLOAD_PUBLIC_RULES','SOLO_PREPARE_LOCAL_RULES','SOLO_GET_CI','SOLO_APPLY_CI_SESSION'].includes(message.type);
+    const epoch=passwordEpoch;
+    if(protectedRequest)message={...message,password:modePassword};
     return new Promise((resolve,reject) => {
       try {
         chrome.runtime.sendMessage(message, result => {
           const error = chrome.runtime.lastError;
           if (error) return reject(new Error(error.message));
+          if(protectedRequest&&epoch!==passwordEpoch)return reject(new Error('Password session changed. Retry the mode operation.'));
+          if(protectedRequest&&modePassword){
+            const errors=[result?.error,...(result?.items||[]).map(r=>r.error),...(result?.rules||[]).map(r=>r.error),...(result?.rows||[]).flatMap(r=>[r.local?.error,r.remote?.error])].filter(Boolean);
+            const failed=errors.some(e=>/Incorrect password or damaged protected mode ZIP|Invalid or unsupported AES-256 mode ZIP/i.test(e));
+            const unlocked=result?.decrypted===true||[...(result?.items||[]),...(result?.rules||[]),...(result?.rows||[]).flatMap(r=>[r.local,r.remote])].some(r=>r?.decrypted===true);
+            if((failed||unlocked)&&passwordFailed!==failed){
+              passwordFailed=failed;
+              if(failed)status('ZIP decryption failed. Check the password or archive.','error');
+              const button=root?.querySelector('.solo-password-btn');
+              if(button){button.dataset.state=failed?'error':'set';button.title=failed?'ZIP decryption failed. Check the password or archive.':'Manage the protected SOLO password for this tab';}
+            }
+          }
           resolve(result);
         });
       } catch (e) { reject(e); }
@@ -859,7 +921,7 @@
       line('Reading current CI from '+source+' source.', 'DEBUG');
       const result = await messageAsync({type:'SOLO_GET_CI',source});
       if (!result?.ok) throw new Error(result?.error || 'No response from background worker.');
-      ci.text = result.text;
+      ci.text = result.text;ci.protected=result.protected===true;
       ci.source=source;
       ci.url = result.url;
       ci.fetchedAt = result.fetchedAt;
@@ -892,7 +954,7 @@
       publicRules.commitSha = result.commitSha;
       line(`Public rule discovery: ${result.rules.length} file(s), commit=${String(result.commitSha || '').slice(0,12)}.`, 'DEBUG');
       for (const rule of result.rules) line(`Rule listed: ${rule.name}, version=${rule.version || 'unknown'}, blob=${String(rule.sha || '').slice(0,12)}, bytes=${rule.size}.`, 'DEBUG');
-      status(`Public SOLO rules listed: ${result.rules.length}.`,'success');
+      const locked=result.rules.filter(r=>r.protected&&r.error);status(locked.length?`Public SOLO rules listed. ${locked.length} locked: ${locked[0].error}`:`Public SOLO rules listed: ${result.rules.length}.`,locked.length?'warning':'success');
     } catch (error) {
       publicRules.items = [];
       publicRules.commitSha = null;
@@ -946,7 +1008,7 @@
     const remove=[...area.querySelectorAll('button[aria-label*="Remove file" i],button[aria-label*="Remove attachment" i],button[aria-label*="Supprimer le fichier" i],button[aria-label*="Supprimer la pièce jointe" i],button[data-testid*="remove-attachment"]')].filter(visible);
     return [...leaves,...remove.filter(n=>!leaves.some(chip=>chip.contains(n)))];
   }
-  function sortPublic(names){return [...names].sort((a,b)=>{const rank=n=>{const i=PUBLIC_AUTO_NAMES.indexOf(n);return i<0?99:i;};return rank(a)-rank(b)||a.localeCompare(b);});}
+  function sortPublic(names){return [...names].sort((a,b)=>{const rank=n=>{const i=PUBLIC_AUTO_NAMES.indexOf(modeMarkdownName(n));return i<0?99:i;};return rank(a)-rank(b)||a.localeCompare(b);});}
   let latestSubmission=0;
   async function storeFloatingPlans(plans,originPath,sameChat,family=null){
     const path=originPath;
@@ -967,7 +1029,7 @@
       const isMode=FAMILY_INJECTION[family].category==='modes';
       for(const [category,storageKey] of [['public',localKey],['remote',remoteKey]]){
         const previous=Array.isArray(saved[storageKey])?saved[storageKey]:[];
-        selected[category]=[...new Set([...previous.filter(name=>name!==target),...selected[category]])];
+        selected[category]=[...new Set([...previous.filter(name=>modeMarkdownName(name)!==target),...selected[category]])];
       }
       selected.private=Array.isArray(saved[key]?.private)?saved[key].private:[];
       const previousModes=Array.isArray(saved[key]?.modes)?saved[key].modes:[];
@@ -990,7 +1052,7 @@
     button.title=text;
     button.setAttribute('aria-busy',kind==='busy'?'true':'false');
     if(floatingNotice){
-      floatingNotice.textContent=text;floatingNotice.dataset.kind=kind;floatingNotice.hidden=false;placeFloatingButton();
+      floatingNotice.textContent=text;floatingNotice.dataset.kind=kind;floatingNotice.hidden=false;placeFloatingNotice();
       clearTimeout(floatingNoticeTimer);
       if(kind!=='busy')floatingNoticeTimer=setTimeout(()=>{floatingNotice.hidden=true;},6000);
     }
@@ -1094,7 +1156,7 @@
       const result=await messageAsync(plan.category==='remote'||(plan.category==='modes'&&plan.source==='remote')?{type:'SOLO_DOWNLOAD_PUBLIC_RULES',names:plan.names,category:plan.category==='modes'?'modes':'public'}:{type:'SOLO_PREPARE_LOCAL_RULES',category:plan.category,names:plan.names,liveOnly:true});
       if(!result?.ok||!Array.isArray(result.rules)||(plan.category!=='modes'&&result.rules.length!==plan.names.length))throw new Error(result?.error||`Could not read every ${plan.category} file.`);
       const byName=new Map(result.rules.map(rule=>[rule.name,rule]));
-      const resolvedNames=plan.category==='modes'?[...new Set(plan.names.map(name=>modeSelectionName(name,[...byName.keys()])))]:plan.names;
+      const resolvedNames=plan.category==='modes'?[...new Set(plan.names.map(name=>modeSelectionName(name,[...byName.keys()])))] : ['public','remote'].includes(plan.category)?plan.names.map(name=>publicSelectionName(name,[...byName.keys()])):plan.names;
       if(result.rules.length!==resolvedNames.length)throw new Error('Unexpected mode selection result.');
       for(const name of resolvedNames){const rule=byName.get(name);if(!rule||typeof rule.content!=='string'||!rule.content.trim())throw new Error(`Missing or empty ${plan.category} source.`);rules.push({...rule,category:plan.category});}
     }
@@ -1122,7 +1184,7 @@
     },family);
   }
   function orderPlainGroupedRules(rules){
-    const rank=rule=>{if(rule.category==='modes')return PUBLIC_AUTO_NAMES.length+2;if(rule.category==='private')return PUBLIC_AUTO_NAMES.length+1;const i=PUBLIC_AUTO_NAMES.indexOf(rule.name);return i<0?PUBLIC_AUTO_NAMES.length:i;};
+    const rank=rule=>{if(rule.category==='modes')return PUBLIC_AUTO_NAMES.length+2;if(rule.category==='private')return PUBLIC_AUTO_NAMES.length+1;const i=PUBLIC_AUTO_NAMES.indexOf(modeMarkdownName(rule.name));return i<0?PUBLIC_AUTO_NAMES.length:i;};
     return [...rules].sort((a,b)=>rank(a)-rank(b));
   }
   function buildPlainGroupedMessage(rules,family=null){
@@ -1132,7 +1194,7 @@
     if(family){
       const target=FAMILY_INJECTION[family];
       const allowed=target.category?[target.category]:['public','remote'];
-      if(rules.length!==1||!(target.category==='modes'?dedicatedModeMatches(family,rules[0].name):rules[0].name===target.name)||!allowed.includes(rules[0].category))throw new Error('Dedicated injection requires exactly the requested rule or mode.');
+      if(rules.length!==1||!(target.category==='modes'?dedicatedModeMatches(family,rules[0].name):modeMarkdownName(rules[0].name)===target.name)||!allowed.includes(rules[0].category))throw new Error('Dedicated injection requires exactly the requested rule or mode.');
     }
     return prefix+'\n\n'+rules.map(rule=>rule.content).join('\n\n');
   }
@@ -1379,14 +1441,105 @@
     }catch(e){trace(`ERROR stage=${stage} sent=${sent}/${total}: ${e.message}`,'ERROR');feedback(`SOLO: ${sent}/${total} rules submitted by Send click. [${stage}] ${e.message}`,sent?'warning':'error');}
     finally{stopOpeDraftWatch();trace(`PERFORMANCE total=${Date.now()-started}ms stage=${stage} sent=${sent}/${total}`);if(!deferredCleanup)cleanupNavigation();floatingRunning=false;injectionBusy=false;render();}
   }
-  function placeFloatingButton(position=floatingPosition){
-    if(!floatingButton)return;
-    const w=floatingButton.offsetWidth||34,h=floatingButton.offsetHeight||34;
-    // Separate geometry; initial location is the upper-right safe corner.
-    const saved=position||{left:innerWidth-w-VIEWPORT_MARGIN,top:VIEWPORT_MARGIN};
-    const pos=generic.clampPosition(saved,w,h,innerWidth,innerHeight);
-    floatingPosition=pos;floatingButton.style.setProperty('left',`${pos.left}px`,'important');floatingButton.style.setProperty('top',`${pos.top}px`,'important');
+  // Dock the four movable units to the viewport's right edge. Each stored top
+  // is a preference, not the temporary clamped position of a smaller window.
+  const MASTER_GROUP_ORDER=Object.freeze(['OPE','SCR','CTX']);
+  const MASTER_GROUP_POS_KEY='noxoz.solo.floatingInject.masterGroup.position.v1';
+  const DOCK_GAP=6,MASTER_INSET=4;
+  let masterGroup,masterGroupPosition;
+  const dockTop=(saved,fallback)=>Number.isFinite(saved?.top)?saved.top:fallback;
+  function dockUnits(){
+    return [
+      {name:'S',node:floatingButton,position:floatingPosition,key:FLOAT_POS_KEY},
+      {name:'MASTER',node:masterGroup,position:masterGroupPosition,key:MASTER_GROUP_POS_KEY},
+      ...['RA','DOC'].map(name=>({name,node:familyButtons.get(name),position:familyPositions.get(name),key:familyPositionKey(name)}))
+    ].filter(unit=>unit.node&&unit.position).map(unit=>({...unit,height:unit.node.offsetHeight||34}));
+  }
+  function dockBounds(height){
+    // Use the existing vertical safety margin when it fits; never persist a resize clamp.
+    const margin=Math.min(VIEWPORT_MARGIN,Math.max(0,(innerHeight-height)/2));
+    return {min:margin,max:Math.max(margin,innerHeight-height-margin)};
+  }
+  function clampDockTop(top,height){
+    const {min,max}=dockBounds(height);
+    return Math.max(min,Math.min(max,top));
+  }
+  function setDockTop(unit,top){unit.node.style.setProperty('top',top+'px','important');}
+  function layoutDock(){
+    const units=dockUnits().sort((a,b)=>a.position.top-b.position.top);
+    if(!units.length)return;
+    const total=units.reduce((sum,unit)=>sum+unit.height,0);
+    // When vertical space allows, temporarily separate colliding units without
+    // changing their stored positions. In a too-short window, keep each unit clamped.
+    const margin=Math.min(VIEWPORT_MARGIN,Math.max(0,(innerHeight-total)/2));
+    const gap=units.length>1?Math.max(0,Math.min(DOCK_GAP,(innerHeight-2*margin-total)/(units.length-1))):0;
+    let tops=units.map(unit=>clampDockTop(unit.position.top,unit.height));
+    if(total<=innerHeight&&tops.some((top,i)=>i>0&&top<tops[i-1]+units[i-1].height)){
+      for(let i=1;i<units.length;i++)tops[i]=Math.max(tops[i],tops[i-1]+units[i-1].height+gap);
+      const last=units.length-1;
+      tops[last]=Math.min(tops[last],innerHeight-margin-units[last].height);
+      for(let i=last-1;i>=0;i--)tops[i]=Math.min(tops[i],tops[i+1]-gap-units[i].height);
+    }
+    units.forEach((unit,i)=>setDockTop(unit,tops[i]));
     placeFloatingNotice();
+  }
+  function moveDockUnit(name,wanted){
+    const units=dockUnits(),unit=units.find(item=>item.name===name);
+    if(!unit)return;
+    // A drag moves only its own unit; choose the nearest available vertical
+    // slot if the requested position would obscure another trigger.
+    const {min,max}=dockBounds(unit.height);
+    const top=clampDockTop(wanted,unit.height);
+    const peers=units.filter(item=>item.name!==name).map(item=>item.node.getBoundingClientRect()).sort((a,b)=>a.top-b.top);
+    const candidates=[top,min,max,...peers.flatMap(rect=>[rect.bottom+DOCK_GAP,rect.top-DOCK_GAP-unit.height])];
+    const fits=(value,gap)=>value>=min&&value<=max&&peers.every(rect=>value+unit.height+gap<=rect.top||value>=rect.bottom+gap);
+    let valid=candidates.filter(value=>fits(value,DOCK_GAP));
+    if(!valid.length)valid=[top,min,max,...peers.flatMap(rect=>[rect.bottom,rect.top-unit.height])].filter(value=>fits(value,0));
+    const next=valid.length?valid.sort((a,b)=>Math.abs(a-top)-Math.abs(b-top))[0]:top;
+    unit.position.top=next;setDockTop(unit,next);placeFloatingNotice();
+  }
+  function bindDockDrag(target,name,clickAction,feedbackButton=target){
+    let gesture=null,suppressClick=false;
+    target.addEventListener('pointerdown',event=>{
+      if(event.button!==0||!event.isPrimary)return;
+      const unit=dockUnits().find(item=>item.name===name);if(!unit)return;
+      event.stopPropagation();suppressClick=false;
+      gesture={id:event.pointerId,x:event.clientX,y:event.clientY,start:unit.node.getBoundingClientRect().top,dragged:false};
+      target.setPointerCapture(event.pointerId);
+    });
+    target.addEventListener('pointermove',event=>{
+      if(!gesture||gesture.id!==event.pointerId)return;
+      const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
+      if(!gesture.dragged&&Math.hypot(dx,dy)<5)return;
+      gesture.dragged=true;target.dataset.dragging='true';
+      // Horizontal movement is never applied, but a horizontal drag must not inject.
+      if(dy!==0)moveDockUnit(name,gesture.start+dy);
+      else if(gesture.vertical)moveDockUnit(name,gesture.start);
+      gesture.vertical=gesture.vertical||dy!==0;
+      event.preventDefault();event.stopPropagation();
+    });
+    const endGesture=event=>{
+      if(!gesture||gesture.id!==event.pointerId)return;
+      suppressClick=gesture.dragged||event.type!=='pointerup';
+      const moved=gesture.dragged&&gesture.vertical;gesture=null;delete target.dataset.dragging;
+      if(target.hasPointerCapture(event.pointerId))target.releasePointerCapture(event.pointerId);
+      event.stopPropagation();
+      if(moved){
+        const unit=dockUnits().find(item=>item.name===name);
+        if(unit){
+          const saved={top:unit.position.top};
+          // Retain a legacy-compatible left value for the three independent buttons.
+          if(name!=='MASTER')saved.left=unit.node.getBoundingClientRect().left;
+          void chrome.storage.local.set({[unit.key]:saved}).catch(e=>floatingFeedback(`SOLO: ${name} position could not be saved: ${e.message}`,'warning',feedbackButton));
+        }
+      }
+    };
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])target.addEventListener(type,endGesture);
+    target.addEventListener('click',event=>{
+      event.preventDefault();event.stopPropagation();
+      if(suppressClick&&event.detail!==0){suppressClick=false;return;}
+      suppressClick=false;if(event.isTrusted&&clickAction)void clickAction();
+    });
   }
   function placeFloatingNotice(){
     if(!floatingNotice||floatingNotice.hidden)return;
@@ -1402,106 +1555,41 @@
   }
   async function initFloatingButton(){
     document.getElementById(FLOAT_ID)?.remove();document.getElementById(`${FLOAT_ID}-notice`)?.remove();
+    document.getElementById(`${FLOAT_ID}-master`)?.remove();
     floatingButton=el('button','', 'S',document.documentElement);floatingButton.id=FLOAT_ID;floatingButton.type='button';
     floatingButton.title='Grouped plain-text SOLO injection in current chat (drag to move)';floatingButton.setAttribute('aria-label',floatingButton.title);
     floatingNotice=el('div','',null,document.documentElement);floatingNotice.id=`${FLOAT_ID}-notice`;floatingNotice.setAttribute('role','status');floatingNotice.setAttribute('aria-live','polite');floatingNotice.hidden=true;
-    let gesture=null,suppressClick=false;
-    floatingButton.addEventListener('pointerdown',event=>{
-      if(event.button!==0||!event.isPrimary)return;
-      event.stopPropagation();suppressClick=false;
-      gesture={id:event.pointerId,x:event.clientX,y:event.clientY,start:{...floatingPosition},dragged:false};
-      floatingButton.setPointerCapture(event.pointerId);
-    });
-    floatingButton.addEventListener('pointermove',event=>{
-      if(!gesture||gesture.id!==event.pointerId)return;
-      const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
-      if(!gesture.dragged&&Math.hypot(dx,dy)<5)return;
-      gesture.dragged=true;floatingButton.dataset.dragging='true';
-      placeFloatingButton({left:gesture.start.left+dx,top:gesture.start.top+dy});event.preventDefault();event.stopPropagation();
-    });
-    const endGesture=event=>{
-      if(!gesture||gesture.id!==event.pointerId)return;
-      suppressClick=gesture.dragged||event.type!=='pointerup';const moved=gesture.dragged;gesture=null;delete floatingButton.dataset.dragging;
-      if(floatingButton.hasPointerCapture(event.pointerId))floatingButton.releasePointerCapture(event.pointerId);
-      if(moved)void chrome.storage.local.set({[FLOAT_POS_KEY]:{...floatingPosition}}).catch(e=>floatingFeedback(`SOLO: position could not be saved: ${e.message}`,'warning'));
-    };
-    for(const type of ['pointerup','pointercancel','lostpointercapture'])floatingButton.addEventListener(type,endGesture);
-    floatingButton.addEventListener('click',event=>{
-      event.preventDefault();event.stopPropagation();
-      if(suppressClick&&event.detail!==0){suppressClick=false;return;}
-      suppressClick=false;if(event.isTrusted)void injectCurrentChatFromFloating();
-    });
-    placeFloatingButton();
-    try{const saved=(await chrome.storage.local.get(FLOAT_POS_KEY))[FLOAT_POS_KEY];if(Number.isFinite(saved?.left)&&Number.isFinite(saved?.top))placeFloatingButton(saved);}catch(e){line(`Floating button position unavailable: ${e.message}`,'WARN');}
-    window.addEventListener('resize',()=>placeFloatingButton(),{passive:true});
-    await initFamilyButtons();
-  }
-  function placeFamilyButton(family,position=familyPositions.get(family)){
-    const button=familyButtons.get(family);if(!button)return;
-    const pos=generic.clampPosition(position||defaultFamilyPosition(family),button.offsetWidth||34,button.offsetHeight||34,innerWidth,innerHeight);
-    familyPositions.set(family,pos);button.style.setProperty('left',`${pos.left}px`,'important');button.style.setProperty('top',`${pos.top}px`,'important');
-    placeFloatingNotice();
-  }
-  function defaultFamilyPosition(family){
-    // OPE and RA are additive: never move existing triggers on upgrade.
-    if(family==='OPE'||family==='RA'||family==='DOC'){
-      const step=40,size=34,anchor=familyPositions.get(family==='DOC'?'RA':family==='RA'?'OPE':'SCR')||floatingPosition;
-      const peers=[floatingPosition,...familyPositions.values()].filter(Boolean);
-      const fits=pos=>peers.every(p=>Math.abs(p.left-pos.left)>=size||Math.abs(p.top-pos.top)>=size);
-      const clampCandidate=pos=>generic.clampPosition(pos,size,size,innerWidth,innerHeight);
-      // Prefer the next slot after the preceding button, then neighboring slots. Search a bounded
-      // grid if saved custom positions occupy the immediate neighborhood.
-      const candidates=[{left:anchor.left+step,top:anchor.top},{left:anchor.left+2*step,top:anchor.top},
-        {left:anchor.left-3*step,top:anchor.top},{left:anchor.left,top:anchor.top+step},{left:anchor.left,top:anchor.top-step}];
-      for(const candidate of candidates){const pos=clampCandidate(candidate);if(fits(pos))return pos;}
-      for(let top=VIEWPORT_MARGIN;top+size<=innerHeight-VIEWPORT_MARGIN;top+=step){
-        for(let left=VIEWPORT_MARGIN;left+size<=innerWidth-VIEWPORT_MARGIN;left+=step){const pos={left,top};if(fits(pos))return pos;}
-      }
-      return clampCandidate(candidates[0]); // Extremely small viewports may not fit every button.
-    }
-    // Preserve the saved S position. Prefer S/CTX/SCR to its right if there is
-    // room, otherwise put CTX/SCR immediately to its left; wrap on tiny screens.
-    const step=40,index=family==='CTX'?0:1,anchor=floatingPosition;
-    if(anchor.left+3*step<=innerWidth-VIEWPORT_MARGIN)return {left:anchor.left+(index+1)*step,top:anchor.top};
-    if(anchor.left-2*step>=VIEWPORT_MARGIN)return {left:anchor.left-(2-index)*step,top:anchor.top};
-    return {left:anchor.left,top:anchor.top+3*step<=innerHeight-VIEWPORT_MARGIN?anchor.top+(index+1)*step:anchor.top-(index+1)*step};
-  }
-  async function initFamilyButtons(){
-    for(const family of Object.keys(FAMILY_INJECTION)){
+    masterGroup=el('div','',null,document.documentElement);masterGroup.id=`${FLOAT_ID}-master`;masterGroup.setAttribute('role','group');masterGroup.setAttribute('aria-label','SOLO master families — OPE, SCR, CTX');
+    // Build the master block in the requested visual order, then independent modes.
+    for(const family of [...MASTER_GROUP_ORDER,'RA','DOC']){
       const id=`${FLOAT_ID}-${family.toLowerCase()}`;
       document.getElementById(id)?.remove();
-      const button=el('button','noxoz-solo-family-inject',family,document.documentElement);button.id=id;button.type='button';
+      const grouped=MASTER_GROUP_ORDER.includes(family);
+      const button=el('button','noxoz-solo-family-inject',family,grouped?masterGroup:document.documentElement);button.id=id;button.type='button';
       button.title=family==='DOC'?'Inject and activate selected SOLO document creation mode (drag to move)':family==='RA'?'Inject and activate selected SOLO Read Aloud mode (drag to move)':family==='OPE'?'Inject SOLO Operator and attach latest local ZIP in current chat (drag to move)':`Inject only SOLO ${family==='CTX'?'Contextualisation':family==='SCR'?'Scripting':'Operator'} in current chat (drag to move)`;button.setAttribute('aria-label',button.title);
-      familyButtons.set(family,button);placeFamilyButton(family);
-      let gesture=null,suppressClick=false;
-      button.addEventListener('pointerdown',event=>{
-        if(event.button!==0||!event.isPrimary)return;
-        event.stopPropagation();suppressClick=false;
-        gesture={id:event.pointerId,x:event.clientX,y:event.clientY,start:{...familyPositions.get(family)},dragged:false};
-        button.setPointerCapture(event.pointerId);
-      });
-      button.addEventListener('pointermove',event=>{
-        if(!gesture||gesture.id!==event.pointerId)return;
-        const dx=event.clientX-gesture.x,dy=event.clientY-gesture.y;
-        if(!gesture.dragged&&Math.hypot(dx,dy)<5)return;
-        gesture.dragged=true;button.dataset.dragging='true';
-        placeFamilyButton(family,{left:gesture.start.left+dx,top:gesture.start.top+dy});event.preventDefault();event.stopPropagation();
-      });
-      const endGesture=event=>{
-        if(!gesture||gesture.id!==event.pointerId)return;
-        suppressClick=gesture.dragged||event.type!=='pointerup';const moved=gesture.dragged;gesture=null;delete button.dataset.dragging;
-        if(button.hasPointerCapture(event.pointerId))button.releasePointerCapture(event.pointerId);
-        if(moved)void chrome.storage.local.set({[familyPositionKey(family)]:{...familyPositions.get(family)}}).catch(e=>floatingFeedback(`SOLO: ${family} position could not be saved: ${e.message}`,'warning',button));
-      };
-      for(const type of ['pointerup','pointercancel','lostpointercapture'])button.addEventListener(type,endGesture);
-      button.addEventListener('click',event=>{
-        event.preventDefault();event.stopPropagation();
-        if(suppressClick&&event.detail!==0){suppressClick=false;return;}
-        suppressClick=false;if(event.isTrusted)void injectCurrentChatFamily(family);
-      });
-      try{const saved=(await chrome.storage.local.get(familyPositionKey(family)))[familyPositionKey(family)];if(Number.isFinite(saved?.left)&&Number.isFinite(saved?.top)&&!gesture)placeFamilyButton(family,saved);}catch(e){line(`Floating ${family} position unavailable: ${e.message}`,'WARN');}
+      familyButtons.set(family,button);
+      bindDockDrag(button,grouped?'MASTER':family,()=>injectCurrentChatFamily(family),button);
     }
-    window.addEventListener('resize',()=>{for(const family of familyButtons.keys())placeFamilyButton(family);},{passive:true});
+    bindDockDrag(floatingButton,'S',injectCurrentChatFromFloating);
+    // The blue frame is also a drag handle; it never submits a rule.
+    bindDockDrag(masterGroup,'MASTER',null,familyButtons.get('OPE'));
+    const keys=[FLOAT_POS_KEY,MASTER_GROUP_POS_KEY,...Object.keys(FAMILY_INJECTION).map(familyPositionKey)];
+    let saved={};
+    try{saved=await chrome.storage.local.get(keys);}catch(e){line(`Floating button positions unavailable: ${e.message}`,'WARN');}
+    floatingPosition={top:dockTop(saved[FLOAT_POS_KEY],VIEWPORT_MARGIN)};
+    // Migrate old per-family positions without rewriting the legacy storage.
+    // Prefer OPE as the top button; fall back to SCR or CTX if OPE was not saved.
+    const legacy=MASTER_GROUP_ORDER.map(family=>saved[familyPositionKey(family)]).findIndex(value=>Number.isFinite(value?.top));
+    const defaultMasterTop=floatingPosition.top+(floatingButton.offsetHeight||34)+DOCK_GAP;
+    const masterHeight=masterGroup.offsetHeight||122;
+    const migratedTop=legacy<0?defaultMasterTop:saved[familyPositionKey(MASTER_GROUP_ORDER[legacy])].top-MASTER_INSET-legacy*40;
+    masterGroupPosition={top:dockTop(saved[MASTER_GROUP_POS_KEY],migratedTop)};
+    const defaultRaTop=masterGroupPosition.top+masterHeight+DOCK_GAP;
+    familyPositions.set('RA',{top:dockTop(saved[familyPositionKey('RA')],defaultRaTop)});
+    familyPositions.set('DOC',{top:dockTop(saved[familyPositionKey('DOC')],familyPositions.get('RA').top+(familyButtons.get('RA').offsetHeight||34)+DOCK_GAP)});
+    layoutDock();
+    window.addEventListener('resize',layoutDock,{passive:true});
+    document.addEventListener('fullscreenchange',layoutDock);
   }
   // Refresh displayed category state on navigation only; never inject on navigation.
   function startContextMonitor(){
@@ -1551,6 +1639,7 @@
     } catch (error) {status(`Save Log failed: ${error.message}`, 'error');}
   }
   async function reloadExtension() {
+    clearModeSecrets();render();
     status('Reloading extension and ChatGPT tabs...', 'busy');
     await saveLayout();
     line('Reload Ext clicked. DEBUG log will reset when this tab reloads.', 'DEBUG');
@@ -1667,7 +1756,7 @@
       line('Session-based apply: refreshing the selected CI source and using page-origin authenticated request.', 'DEBUG');
       const result = await messageAsync({type:'SOLO_APPLY_CI_SESSION', expectedText,source:ci.source || ui.ciSource});
       if (result?.changed && result?.latest?.text) {
-        ci.text = result.latest.text;
+        ci.text = result.latest.text;ci.protected=result.latest.protected===true;
         ci.sourceVersion = result.latest.sourceVersion;
         ci.fetchedAt = result.latest.fetchedAt;
         ci.cacheAge = result.latest.cacheAge;
@@ -1739,6 +1828,15 @@
   }
   const initPromise = init();
   chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+    if(message?.type==='SOLO_MODE_PASSWORD_CLEAR'){
+      if(sender.id!==chrome.runtime.id){sendResponse({ok:false});return false;}
+      clearModeSecrets();render();sendResponse({ok:true});return false;
+    }
+    if(message?.type==='SOLO_MODE_PASSWORD_SET'){
+      const expected=chrome.runtime.getURL('mode-password.html');
+      if(sender.id!==chrome.runtime.id||!sender.url||sender.url.split('?')[0]!==expected||typeof message.password!=='string'||message.password.length>1024||injectionBusy||modePreview.busy||localGroups.modes.busy||remoteModes.busy||modeComparison.busy){sendResponse({ok:false});return false;}
+      clearModeSecrets(message.password);status(modePassword?'Protected mode password set for this tab.':'Protected mode password cleared.','success');render();sendResponse({ok:true});return false;
+    }
     if (message?.type === 'SOLO_LOCAL_REPO_UPDATED') {
       initPromise.then(async () => {
         if(ci.source==='local')ci.text=null;
@@ -1749,11 +1847,12 @@
         await restoreLocalRepository();
         if (Array.isArray(message.items)) localRepo.items = message.items.filter(i=>i.name!==CI_ALIAS_NAME&&!i.name.includes('_MODE_'));
         else localRepo.items = [];
-        localGroups.private.items=[];localGroups.modes.items=Array.isArray(message.items)?message.items.filter(i=>MODE_NAME.test(i.name)):[];
+        localGroups.private.items=[];localGroups.modes.items=Array.isArray(message.items)?message.items.filter(i=>MODE_NAME.test(modeMarkdownName(i.name))):[];
         await loadAutoConfig();
         if(localRepo.name&&(ui.mainTab==='private'||(ui.mainTab==='modes'&&ui.modesSource==='local')))await listLocalCategory(ui.mainTab);
         if(!localRepo.name)status('Local repository selection cleared.','success');
         else if(localRepo.permission==='granted')status(`Local repository selected: ${localRepo.name} · live access granted.`,'success');
+        else if(message.windowsPersistentCheck)status('Windows repository read permission was not retained. Restore Local Folder Access and choose Allow on every visit if offered.','warning');
         else status(`Local repository: ${localRepo.name} · ${localRepo.permission}. Live access required for injection and Private.`,'warning');
         line(`Local repository selected using extension-origin picker: ${localRepo.name}.`, 'DEBUG');
         render();

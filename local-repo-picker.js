@@ -7,11 +7,17 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.6
-# Date              : 2026-12-10 22:07:55 +0100
+# Version           : V7.6.15
+# Date              : 2026-12-22 02:18:52 +0100
 # Description       : Read-only local repository chooser with persistent native directory
 #                     handles or safe root-only drag/drop and small-file fallback.
-# Changelog         : V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
+# Changelog         : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+#                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
+#                     V7.6.10 - Red/green authenticated protected-mode status.
+#                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
+#                     V7.6.8 - Windows-only persistent local repository permission recovery; Linux behavior unchanged.
+#                     V7.6.7 - Right-edge floating buttons and vertically draggable OPE/SCR/CTX master group.
+#                     V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
 #                     V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
 #                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
 #                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
@@ -68,7 +74,10 @@ const grant=document.getElementById('grant');
 const input=document.getElementById('fallback');
 const droparea=document.getElementById('droparea');
 const selectfiles=document.getElementById('selectfiles');
-const targetTab=Number(new URL(location.href).searchParams.get('tab'));
+const pickerQuery=new URL(location.href).searchParams;
+const targetTab=Number(pickerQuery.get('tab'));
+const windowsRestoreVisit=pickerQuery.get('restore')==='1';
+let windowsStoredHandle=null;
 const msg=(m)=>{output.textContent=m;};
 function openDB(){return new Promise((resolve,reject)=>{
   const req=indexedDB.open(DB,1);
@@ -141,17 +150,25 @@ async function enumerate(handle){
   const items=[];
   const folder=await handle.getDirectoryHandle('SOLOLAST',{create:false});
   for await(const [name,entry] of folder.entries()){
-    if(entry.kind!=='file'||!RULE_NAME.test(name))continue;
-    const f=await entry.getFile();if(!f.size||f.size>800000)continue;
+    const protectedMode=/^_RULES_SOLOLAST_[A-Z0-9_]+\.md\.zip$/.test(name)&&name!=='_RULES_SOLOLAST_CUSTOM_INSTRUCTIONS.md.zip';
+    if(entry.kind!=='file'||(!RULE_NAME.test(name)&&!protectedMode))continue;
+    const f=await entry.getFile();if(!f.size||f.size>(protectedMode?850000:800000))continue;
+    if(protectedMode){items.push({name,version:null,size:f.size,modified:f.lastModified||0,protected:true,error:'List the relevant category to check password.',source:'local'});continue;}
     items.push({name,version:version(name,await f.text()),size:f.size,modified:f.lastModified||0,source:'local'});
   }
   items.sort((a,b)=>a.name.localeCompare(b.name));return items;
 }
-async function report(name,items,permission){
+async function report(name,items,permission,restoreAttempt=false){
   msg(`Local repository: ${name}\nPublic SOLO rules and modes: ${items.length}\n\n${items.map(i=>i.name+' · '+(i.version||'?')).join('\n')}\n\nReturning to ChatGPT...`);
   if(!Number.isInteger(targetTab)||targetTab<=0)return;
   try{
-    const reply=await chrome.tabs.sendMessage(targetTab,{type:'SOLO_LOCAL_REPO_UPDATED',name,items:items.map(({content,...metadata})=>metadata),permission});
+    const metadata=items.map(({content,...entry})=>entry);
+    // Windows: check the read grant after the last picker page closes. A
+    // grant observed while this page is open may only be temporary.
+    const windows=permission==='granted'&&(await chrome.runtime.getPlatformInfo()).os==='win';
+    const reply=windows
+      ?await chrome.runtime.sendMessage({type:'SOLO_WINDOWS_REPO_VERIFY',targetTab,name,items:metadata,restoreAttempt:restoreAttempt||windowsRestoreVisit})
+      :await chrome.tabs.sendMessage(targetTab,{type:'SOLO_LOCAL_REPO_UPDATED',name,items:metadata,permission});
     if(!reply?.ok)throw new Error(reply?.error||'ChatGPT did not acknowledge the folder selection.');
     await chrome.tabs.update(targetTab,{active:true});
     const current=await chrome.tabs.getCurrent();
@@ -182,13 +199,15 @@ async function pickFolder(){
 async function restoreAccess(){
   grant.disabled=true;
   try{
-    const handle=await storedHandle();
+    // On Windows retain the handle loaded when the page opened so the
+    // permission request can start directly in this user gesture.
+    const handle=windowsStoredHandle||await storedHandle();
     if(!handle)throw new Error('No saved folder handle.');
     // requestPermission must be called from this direct user click.
     const result=await handle.requestPermission({mode:'read'});
     if(result!=='granted')throw new Error('Read access not granted.');
     const items=await enumerate(handle);
-    await report(handle.name,items,'granted');
+    await report(handle.name,items,'granted',true);
   }catch(e){msg(`Cannot restore folder access: ${e.message}`);}
   finally{grant.disabled=false;}
 }
@@ -273,7 +292,13 @@ input.addEventListener('change',async()=>{
 (async()=>{
   try{const handle=await storedHandle();
     if(!handle)return;
+    if((await chrome.runtime.getPlatformInfo()).os==='win')windowsStoredHandle=handle;
     const p=await handle.queryPermission({mode:'read'});
+    if(windowsRestoreVisit){
+      grant.hidden=false;
+      msg(`Saved local folder: ${handle.name}. Windows needs a persistent read grant. Click Restore Local Folder Access and, if offered, choose Allow on every visit. This selector closes after approval.`);
+      return;
+    }
     if(p==='granted'){
       // Opening the selector must not immediately return to the old folder.
       grant.hidden=false;msg(`Saved local folder: ${handle.name} · live access granted.

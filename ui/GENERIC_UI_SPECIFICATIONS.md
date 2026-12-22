@@ -58,3 +58,8 @@
 - **8.2.** VIS labels and compact pastel states correct; title/signature/version and support placement correct, Target Folder buttons dispatch host actions.
 - **8.3.** Splitter works in both directions and restores after hide/show, mode change and navigation; independent pane scrolling. Reload X and VIS/live-operation restoration retain existing behavior.
 - **8.4.** Verify host product actions, no new permissions and no business-logic regression. Validate against live browser pages before declaring production acceptance.
+
+
+## SOLO host integration — 7.6.15
+
+The SOLO Control Center uses Generic UI 7.0.3 through host-owned configuration and styling. Password controls and ZIP status belong to the host. The generic runtime modules and reference ZIP remain unchanged. See ../ARCHITECTURE.md and ../SPECIFICATIONS.md for current host behavior.

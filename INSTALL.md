@@ -8,10 +8,16 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.6
-# Date              : 2026-12-10 22:07:55 +0100
+# Version           : V7.6.15
+# Date              : 2026-12-22 02:18:52 +0100
 # Short Description : Package and runtime validation notes
-# Change History    : V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
+# Change History    : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+#                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
+#                     V7.6.10 - Red/green authenticated protected-mode status.
+#                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
+#                     V7.6.8 - Windows-only persistent local repository permission recovery; Linux behavior unchanged.
+#                     V7.6.7 - Right-edge floating buttons and vertically draggable OPE/SCR/CTX master group.
+#                     V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
 #                     V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
 #                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
 #                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
@@ -75,6 +81,41 @@
 #                     V1.0.7 (2026-10-11) - Stable account Custom Instructions baseline.
 ################################################################################
 -->
+
+# Installation and runtime validation — 7.6.15
+
+## Windows and Linux
+
+1. Extract the complete ZIP to a stable local directory.
+2. Open the Brave or Chrome extensions page, enable Developer mode and choose Load unpacked.
+3. Select the directory containing manifest.json. Pin the extension and open ChatGPT.
+4. Open MAXI USER or MAXI DEV. Select the repository root with Select Local Repository Folder. Grant read access when the browser prompts. The public and modes directory is SOLOLAST and the private directory is SOLO_rules_private.
+5. For protected files, use Set Password. List the relevant category again and inspect its indicator. The password must be entered again after a page refresh or extension reload.
+
+## Updating
+
+Keep the extracted directory stable if updating an unpacked installation. Replace its extension files with the new package, then reload the extension in the browser. Refresh the ChatGPT page if the browser has not reinjected the content script. Recheck local read access if requested. Reload X clears the password session.
+
+## Checks
+
+Confirm Local and Remote listing, comparison and a selected preview. Check a wrong password and then the correct password. Confirm the button colors and red/green file indicators. Test injection only when ready to send the selected content to ChatGPT. Persistent folder permission depends on browser consent and platform support.
+
+---
+
+# Historical release notes
+
+The following sections preserve earlier release records. Current behavior is described above.
+
+## v7.6.9 — Protected modes (2026-12-21 22:48:42 +0100)
+
+- Modes Local/Remote support .md.zip (single Markdown file, WinZip AES-256 AE-1/AE-2, Store or Deflate). Authentication and bounded decompression use local memory only. Locked files remain listed with a red dot; no plaintext fallback. Preview, version comparison and explicit injection use the authenticated Markdown.
+- MAXI USER/MAXI DEV display Set Password / Password Set! (blue/white) next to Dev/User, before Reload X. Password entry is an extension-origin dialog; no password is stored or logged. One password per ChatGPT tab document; refresh, close and extension reload clear the in-memory password and decrypted previews. Injection intentionally transfers the selected plaintext to the ChatGPT composer using the existing clipboard pipeline.
+- Generic UI 7.0.3 and 7.6.8 Windows/Linux repository permission behavior remain unchanged.
+
+## v7.6.8 — Windows repository permissions (2026-12-21 20:35:06 +0100)
+
+- On Windows only, verify the live read grant 6.5 seconds after closing the repository picker. If the grant was temporary, reopen the selector once for explicit Restore Local Folder Access; choose Allow on every visit if the browser offers it. No permanently open picker tab, no new browser permissions, no filesystem writes.
+- Linux selection/restore behavior, Generic UI, injection and version comparison remain unchanged. Actual persistent access depends on browser support and user consent; no retry loop if the browser does not grant persistent access.
 
 ## v7.6.5 — French baseline maintenance (2026-12-10 21:09:54 +0100)
 

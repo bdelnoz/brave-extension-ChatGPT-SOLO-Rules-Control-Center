@@ -7,10 +7,16 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.6
-# Date              : 2026-12-10 22:07:55 +0100
+# Version           : V7.6.15
+# Date              : 2026-12-22 02:18:52 +0100
 # Description       : Namespaced blue NoXoZ floating panel with compact Maxi layout and public SOLO desired-state controls.
-# Changelog         : V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
+# Changelog         : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+#                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
+#                     V7.6.10 - Red/green authenticated protected-mode status.
+#                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
+#                     V7.6.8 - Windows-only persistent local repository permission recovery; Linux behavior unchanged.
+#                     V7.6.7 - Right-edge floating buttons and vertically draggable OPE/SCR/CTX master group.
+#                     V7.6.6 - English injection preambles for CTX, SCR, OPE, RA, DOC and S.
 #                     V7.6.5 - French baseline; GitHub read diagnostics and quota protection, live folder selection, CI reload log retention.
 #                     V7.6.2 - Adapt Private directory and CI alias to reorganized repository; isolate CI from rule listings and injection.
 #                     V7.6.1 - Resolve numbered RA/DOC aliases dynamically in SOLOLAST, exclude generic document mode, preserve selections across renumbering.
@@ -262,6 +268,23 @@
 /* V7.3.13: common successful UI submission state for all four floating triggers. */
 #noxoz-solo-inject-floating[data-kind="success"],
 .noxoz-solo-family-inject[data-kind="success"] {border-color:#39ff14!important;}
+/* V7.6.7 — permanent right-edge dock; master families share one blue frame. */
+#noxoz-solo-inject-floating,
+.noxoz-solo-family-inject {right:4px!important;left:auto!important;}
+#noxoz-solo-inject-floating-master {
+  all:initial!important;position:fixed!important;right:0!important;left:auto!important;
+  z-index:2147483001!important;box-sizing:border-box!important;display:flex!important;
+  flex-direction:column!important;align-items:center!important;gap:6px!important;
+  width:42px!important;padding:3px!important;margin:0!important;
+  border:1px solid #38bdf8!important;border-radius:5px!important;
+  background:transparent!important;cursor:grab!important;user-select:none!important;
+  touch-action:none!important;pointer-events:auto!important;
+}
+#noxoz-solo-inject-floating-master[data-dragging="true"] {cursor:grabbing!important;}
+#noxoz-solo-inject-floating-master > .noxoz-solo-family-inject {
+  position:relative!important;left:auto!important;right:auto!important;top:auto!important;
+  bottom:auto!important;flex:0 0 34px!important;
+}
 /* V7.3.6: same 34px shell and colors; smaller label for three letters. */
 button.noxoz-solo-family-inject{font-size:12px!important;}
 #noxoz-solo-inject-floating-notice{all:initial!important;position:fixed!important;z-index:2147483002!important;
@@ -312,3 +335,15 @@ button.noxoz-solo-family-inject{font-size:12px!important;}
 #noxoz-solo-rc-root .solo-compare-version[data-kind="current"] {color:#81e7a5!important;}
 #noxoz-solo-rc-root .solo-compare-version[data-kind="older"] {color:#ff8585!important;}
 #noxoz-solo-rc-root .solo-compare-version[data-kind="unavailable"] {color:#ffc270!important;}
+
+/* V7.6.9 — host-only MAXI password and mode toggle; Generic UI remains immutable. */
+#noxoz-solo-rc-root[data-noxoz-ui] .cgx-head-btn.solo-password-btn,#noxoz-solo-rc-root[data-noxoz-ui] .cgx-head-btn.solo-mode-toggle{background:#17426e;color:#fff;border:1px solid #74bafa;white-space:nowrap;}
+.solo-protected-dot{display:inline-block;width:6px;height:6px;background:#ff4040;border-radius:50%;margin-left:5px;vertical-align:middle;flex:none;}
+
+/* v7.6.10 — authenticated protected-mode status */
+.solo-protected-dot[data-state="unlocked"]{background:#28c76f;}
+
+/* v7.6.11 — password status is host-only. */
+#noxoz-solo-rc-root[data-noxoz-ui] .cgx-head-btn.solo-password-btn[data-state="empty"]{background:#17426e;color:#fff;border-color:#74bafa;}
+#noxoz-solo-rc-root[data-noxoz-ui] .cgx-head-btn.solo-password-btn[data-state="set"]{background:#17426e;color:#fff;border-color:#74bafa;}
+#noxoz-solo-rc-root[data-noxoz-ui] .cgx-head-btn.solo-password-btn[data-state="error"]{background:#c62828;color:#fff;border-color:#ff7777;}
