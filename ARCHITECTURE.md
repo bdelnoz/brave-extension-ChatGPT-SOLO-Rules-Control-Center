@@ -1,11 +1,11 @@
 <!--
 Document Name: ARCHITECTURE.md
 Project: NoXoZ SOLO Control Center
-Version: 7.6.15
-Date: 2026-12-22 02:19:37 +0100
+Version: 7.6.18
+Date: 2026-12-29 13:01:35 +0100
 -->
 
-# Architecture — NoXoZ SOLO Control Center 7.6.15
+# Architecture — NoXoZ SOLO Control Center 7.6.18
 
 ## Components
 
@@ -28,3 +28,17 @@ Date: 2026-12-22 02:19:37 +0100
 ## Platform boundary
 
 The extension targets Chromium on Windows and Linux. Browser permission behavior depends on the browser and user grant. Generic UI 7.0.3 remains independent of host functionality.
+
+## v7.6.16 — Attachment and CI flow
+
+The content script stages the existing scoped prompt and Markdown files in the ChatGPT composer. The background worker discovers CI versions in the dedicated repository directory or the SOLOLAST fallback and rereads the selected source before applying it. AES authentication remains in the existing ZIP reader.
+
+
+## v7.6.17 — Dot and Developer Mode
+
+Dot routes share the guarded composer, native paste and attachment workflow. The Developer pane uses the Generic UI splitter with host styling and per-tab session log storage. DEBUG controls filter detailed messages while standard events remain available in MaxiDev.
+
+
+## v7.6.18 — Developer Mode and Send
+
+Attachment Send polling checks the host control every five seconds and observes manual clicks. The Developer header exposes compact log actions and omits Target Folder controls.

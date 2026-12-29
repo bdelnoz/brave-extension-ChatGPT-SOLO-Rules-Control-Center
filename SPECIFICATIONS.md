@@ -8,10 +8,13 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.15
-# Date              : 2026-12-22 02:18:52 +0100
+# Version           : V7.6.18
+# Date              : 2026-12-29 13:01:35 +0100
 # Short Description : Approved functional and technical specifications
-# Change History    : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+# Change History    : V7.6.18 - Fix attachment Send polling and manual Send handling; compact Developer log actions and remove Target Folder from Developer Mode.
+#                     V7.6.17 - Support Dot composer and attachment Send readiness; restore resizable Developer logs and DEBUG controls.
+#                     V7.6.16 - Add Attach! injection and versioned Custom Instructions listing, comparison and AES-256 selection.
+#                     V7.6.16 - Consolidated documentation and security architecture; blue password button.
 #                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
 #                     V7.6.10 - Red/green authenticated protected-mode status.
 #                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
@@ -856,3 +859,20 @@ Désactive et remplace toutes les règles SOLO Operator actuellement actives dan
 203. Extend requirement 201's green success border to S, CTX and SCR using a common CSS status rule. All four floating triggers use default blue (#38bdf8), busy amber (#fbbf24), success green (#39ff14) and error red (#f87171).
 204. Preserve the existing independent per-element latest feedback: another trigger's operation must not reset a previous trigger's status. No new cross-reload persistence is introduced.
 205. Preserve button size, labels, position storage, drag behavior, all injection completion criteria, preambles, ZIP handling, permissions and embedded Generic UI v7.0.3. Generic UI migration is outside this release. Validate the four status colors and independent state retention; live ChatGPT acceptance remains separate.
+
+## v7.6.16 — Attachment and CI selection
+
+1. Attach! appears in MaxiDev between the password and reload controls. Its pressed state switches S, DOC, RA, OPE, SCR and CTX to Markdown attachments and the existing scoped replacement instructions adapted to attachments.
+2. Wait for all attachment chips and an enabled Send before submitting once. Preserve the draft on failure. The text path remains unchanged.
+3. List CI versions from Local or Remote, select one, preview and apply that exact source after a fresh read. Compare versions across repositories.
+4. Protected CI ZIPs use the existing volatile password and red/green authentication indicators.
+
+
+## v7.6.17 — Dot and Developer Mode
+
+Recognize Dot conversation routes and locate the composer and Send control. Preserve regular chat behavior. In MaxiDev show a red draggable divider, Clear Log, Copy Log, Export Log and DEBUG ON/OFF. For Attach!, wait for all selected files and an enabled Send before clicking once; preserve the draft on failure.
+
+
+## v7.6.18 — Developer Mode and Send
+
+Check Send every five seconds during attachment injection. Click once when enabled and stop the loop, including when the user clicks manually. Keep real conversation navigation protection. Display compact log actions beside Developer Mode, omit Target Folder from that pane and retain the red splitter.

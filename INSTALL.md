@@ -8,10 +8,13 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.15
-# Date              : 2026-12-22 02:18:52 +0100
+# Version           : V7.6.18
+# Date              : 2026-12-29 13:01:35 +0100
 # Short Description : Package and runtime validation notes
-# Change History    : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+# Change History    : V7.6.18 - Fix attachment Send polling and manual Send handling; compact Developer log actions and remove Target Folder from Developer Mode.
+#                     V7.6.17 - Support Dot composer and attachment Send readiness; restore resizable Developer logs and DEBUG controls.
+#                     V7.6.16 - Add Attach! injection and versioned Custom Instructions listing, comparison and AES-256 selection.
+#                     V7.6.16 - Consolidated documentation and security architecture; blue password button.
 #                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
 #                     V7.6.10 - Red/green authenticated protected-mode status.
 #                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
@@ -373,3 +376,17 @@ In Maxi Developer, set Advanced Logging to ON to capture detailed grouped-inject
 - Disable post-Send delivery confirmation and its 45-second timeout. Preserve the previous acknowledgement code as comments. Display `SOLO: N rules submitted — Send clicked.` immediately after the click; no automatic retry or wait for generation. This reports an attempted submission, not verified delivery, content integrity, persistence or model activation.
 - Store the attempted selection for the originating conversation independently of injection completion. For a blank chat, bounded asynchronous conversation-ID bookkeeping (up to 15 seconds) does not block the UI or examine delivery signals. Cancel or skip storage if navigation is ambiguous, a newer submission supersedes it, or no conversation ID becomes available. Report storage limitations separately, without treating them as Send failures.
 - Preserve the unified Public Local/Remote and Private Button Injection, read-only source access, CI behavior, DEBUG OFF default, timestamps, permissions and UI. No new network calls. Live Brave/ChatGPT behavior requires user validation.
+
+## v7.6.16 — Usage after installation
+
+Reload the unpacked extension and refresh the ChatGPT tab. In MaxiDev, toggle Attach! for attachment injection. In CI, select a repository source, list versions, select one and apply. Set the password before listing protected files.
+
+
+## v7.6.17 — Dot and Developer Mode
+
+Reload the unpacked extension and refresh the ChatGPT page. Open MaxiDev to view logs. In a Dot conversation, select rules and use the existing injection buttons.
+
+
+## v7.6.18 — Developer Mode and Send
+
+Open MaxiDev to access the compact log buttons beside Developer Mode. Attach! uses the enabled Send control and stops checking after a manual or automatic click.

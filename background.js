@@ -7,10 +7,13 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.15
-# Date              : 2026-12-22 02:18:52 +0100
+# Version           : V7.6.18
+# Date              : 2026-12-29 13:01:35 +0100
 # Description       : MV3 current-blob CI and GitHub public SOLO services; local-repository browsing remains in the content script via File System Access.
-# Changelog         : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+# Changelog         : V7.6.18 - Fix attachment Send polling and manual Send handling; compact Developer log actions and remove Target Folder from Developer Mode.
+#                     V7.6.17 - Support Dot composer and attachment Send readiness; restore resizable Developer logs and DEBUG controls.
+#                     V7.6.16 - Add Attach! injection and versioned Custom Instructions listing, comparison and AES-256 selection.
+#                     V7.6.15 - Consolidated documentation and security architecture; blue password button.
 #                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
 #                     V7.6.10 - Red/green authenticated protected-mode status.
 #                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
@@ -80,7 +83,7 @@
 'use strict';
 importScripts('aes-mode-zip.js');
 
-const VERSION = '7.6.15';
+const VERSION = '7.6.18';
 const CI_NAME = '_RULES_SOLOLAST_CUSTOM_INSTRUCTIONS.md';
 const CI_RAW_URL = 'https://raw.githubusercontent.com/bdelnoz/regles_contextualisation/main/SOLOLAST/'+CI_NAME;
 const CI_API_ROOT = 'https://api.github.com/repos/bdelnoz/regles_contextualisation/contents/';
@@ -144,6 +147,79 @@ async function getFreshCI(sender, source='remote',password='') {
     cacheAge: null,
     sourceTransport: 'github-contents-api'
   };
+}
+
+// CI versions live in their dedicated repository directory. SOLOLAST is a
+// fallback for repositories that contain only the distribution alias.
+const CI_DIRECTORY='SOLO_rules_custom-instructions';
+const isVersionedCI=name=>typeof name==='string'&&/^_RULES_SOLO\d+_CUSTOM_INSTRUCTIONS\.md(?:\.zip)?$/i.test(name);
+const isAliasCI=name=>name===CI_NAME||name===CI_NAME+'.zip';
+const ciVersion=(name,text='')=>{
+  const n=name.match(/_SOLO(\d+)_CUSTOM_INSTRUCTIONS/i)?.[1]||text.match(/(?:CUSTOM INSTRUCTIONS\s+SOLO|\bCI)\s*0*(\d{1,5})\b/i)?.[1];
+  return n?'CI'+n.padStart(3,'0'):null;
+};
+async function ciEntries(sender,source,password='',selected=null,includeText=false){
+  validateChatGPTSender(sender);
+  let entries=[],folder=null,commit=null,dir=CI_DIRECTORY;
+  if(source==='local'){
+    const handle=await localGetHandle();
+    if(handle?.kind!=='directory'||await localPermission(handle)!=='granted')throw new Error('Live local repository read access required.');
+    try{folder=await handle.getDirectoryHandle(dir,{create:false});}catch(e){if(e.name!=='NotFoundError')throw e;}
+    if(folder)for await(const [name,e] of folder.entries())if(e.kind==='file'&&isVersionedCI(name))entries.push({name});
+    if(!entries.length){
+      dir='SOLOLAST';folder=await handle.getDirectoryHandle(dir,{create:false});
+      for await(const [name,e] of folder.entries())if(e.kind==='file'&&isAliasCI(name))entries.push({name});
+    }
+  }else if(source==='remote'){
+    commit=await getMainCommitSha(sender);
+    const getDir=async path=>{
+      try{const v=await githubJSON(CI_API_ROOT+path+'?ref='+commit,'GitHub CI directory');return Array.isArray(v)?v:[];}
+      catch(e){if(/404|not found/i.test(e.message))return [];throw e;}
+    };
+    entries=(await getDir(dir)).filter(e=>e.type==='file'&&isVersionedCI(e.name));
+    if(!entries.length){dir='SOLOLAST';entries=(await githubDirectory(commit)).filter(e=>e.type==='file'&&isAliasCI(e.name));}
+  }else throw new Error('Invalid CI source.');
+  entries.sort((a,b)=>a.name.localeCompare(b.name,undefined,{numeric:true}));
+  if(selected!==null&&!entries.some(e=>e.name===selected))throw new Error('Selected CI no longer exists. List again.');
+  const rows=[];
+  for(const entry of entries){
+    const name=entry.name;
+    if(selected!==null&&name!==selected)continue;
+    const protectedFile=isProtectedMode(name);
+    try{
+      let content;
+      if(source==='local'){
+        const file=await (await folder.getFileHandle(name,{create:false})).getFile();
+        content=await readLocalRuleFile(file,name,password);
+      }else{
+        const payload=await githubJSON(CI_API_ROOT+dir+'/'+encodeURIComponent(name)+'?ref='+commit,'GitHub CI file');
+        if(payload.type!=='file'||payload.encoding!=='base64'||typeof payload.content!=='string'||payload.size>(protectedFile?SOLO_MODE_ZIP_MAX:MAX_CI_BYTES))throw new Error('Invalid CI blob.');
+        const bytes=Uint8Array.from(atob(payload.content.replace(/\s+/g,'')),c=>c.charCodeAt(0));
+        if(bytes.length!==payload.size)throw new Error('Incomplete CI blob.');
+        content=protectedFile?(await soloOpenModeZip(bytes,password)).content:new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+      }
+      if(!content.trim()||new TextEncoder().encode(content).length>MAX_CI_BYTES)throw new Error('Empty or oversized CI.');
+      rows.push({name,version:ciVersion(name,content),protected:protectedFile,decrypted:protectedFile,...(includeText?{content}:{})});
+    }catch(e){
+      if(includeText)throw e;
+      rows.push({name,version:ciVersion(name),protected:protectedFile,decrypted:false,error:String(e.message||e)});
+    }
+  }
+  return rows;
+}
+async function selectedCI(sender,source,password,name){
+  if(!name)return getFreshCI(sender,source,password);
+  if(!isVersionedCI(name)&&!isAliasCI(name))throw new Error('Invalid CI filename.');
+  const [row]=await ciEntries(sender,source,password,name,true);
+  if(!row)throw new Error('Selected CI unavailable.');
+  return {ok:true,text:row.content,source,sourceVersion:row.version,protected:row.protected,decrypted:row.decrypted,fetchedAt:new Date().toISOString(),url:row.name};
+}
+async function compareCI(sender,password){
+  const read=async source=>{try{return {rows:await ciEntries(sender,source,password)};}catch(e){return {rows:[],error:String(e.message||e)};}};
+  const [l,r]=await Promise.all([read('local'),read('remote')]);
+  const key=row=>row.version||row.name.replace(/\.zip$/i,'');
+  const lm=new Map(l.rows.map(x=>[key(x),x])),rm=new Map(r.rows.map(x=>[key(x),x]));
+  return {ok:true,rows:[...new Set([...lm.keys(),...rm.keys()])].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).map(k=>({name:k,local:lm.get(k)||{error:l.error||'Missing locally'},remote:rm.get(k)||{error:r.error||'Missing remotely'}})),errors:[l.error,r.error].filter(Boolean)};
 }
 
 function validateChatGPTSender(sender) {
@@ -637,7 +713,7 @@ async function updateCIInAuthenticatedPage(expectedText) {
 }
 
 let applyingCI = false;
-async function applyAuthenticatedCI(sender, expectedText, source='remote',password='') {
+async function applyAuthenticatedCI(sender, expectedText, source='remote',password='',name=null) {
   if (applyingCI) throw new Error('Another CI update is currently running.');
   if (sender.frameId !== 0 || !Number.isInteger(sender.tab?.id) ||
       !/^https:\/\/chatgpt\.com(?:\/|$)/.test(sender.tab?.url || ''))
@@ -648,7 +724,7 @@ async function applyAuthenticatedCI(sender, expectedText, source='remote',passwo
   try {
     // A second mandatory fetch before any account write closes the gap between
     // preview and application. The user must review a changed version first.
-    const latest = await getFreshCI(sender,source,password);
+    const latest = await selectedCI(sender,source,password,name);
     if (latest.text !== expectedText)
       return {ok:false,changed:true,latest, error:'SOLOLAST changed since preview. Review the updated CI and click Apply again.'};
     const executions = await chrome.scripting.executeScript({
@@ -724,7 +800,7 @@ function localVersion(name,content) {
 const LOCAL_CATEGORIES = Object.freeze(['public','private','modes']);
 const MODE_NAME = /^_RULES_SOLOLAST_(?:CONTEXTUALISATION|SCRIPTING|RULESOPERATOR)_MODE_[A-Z0-9_]+\.md(?:\.zip)?$/;
 // All SOLO Markdown archives share the same authenticated AES-256 reader.
-const isProtectedMode=name=>typeof name==='string'&&/^_RULES_(?:SOLOLAST_|PRIVATE_)[^/\\]+\.md\.zip$/i.test(name);
+const isProtectedMode=name=>typeof name==='string'&&/^_RULES_(?:SOLOLAST_|PRIVATE_|SOLO\d+_CUSTOM_INSTRUCTIONS)[^/\\]*\.md\.zip$/i.test(name);
 const modeMarkdownName=name=>isProtectedMode(name)?name.slice(0,-4):name;
 async function readLocalRuleFile(file,name,password=''){
   if(!file.size||file.size>(isProtectedMode(name)?SOLO_MODE_ZIP_MAX:MAX_LOCAL_FILE_BYTES))throw new Error('Invalid local file size: '+name);
@@ -1168,13 +1244,19 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       .catch(e=>sendResponse({ok:false,error:e.message}));
     return true;
   }
+  if(message.type==='SOLO_LIST_CI'){
+    ciEntries(sender,message.source,message.password||'').then(items=>sendResponse({ok:true,items})).catch(e=>sendResponse({ok:false,error:e.message}));return true;
+  }
+  if(message.type==='SOLO_COMPARE_CI'){
+    compareCI(sender,message.password||'').then(sendResponse).catch(e=>sendResponse({ok:false,error:e.message}));return true;
+  }
   if (message.type === 'SOLO_GET_CI') {
-    getFreshCI(sender,message.source,message.password||'').then(sendResponse)
+    selectedCI(sender,message.source,message.password||'',message.name||null).then(sendResponse)
       .catch(error => {debug('CI fetch failed:', error.message);sendResponse({ok:false,error:String(error.message || error)});});
     return true;
   }
   if (message.type === 'SOLO_APPLY_CI_SESSION') {
-    applyAuthenticatedCI(sender, message.expectedText,message.source,message.password||'').then(sendResponse)
+    applyAuthenticatedCI(sender, message.expectedText,message.source,message.password||'',message.name||null).then(sendResponse)
       .catch(error => sendResponse({ok:false,error:String(error.message || error)}));
     return true;
   }

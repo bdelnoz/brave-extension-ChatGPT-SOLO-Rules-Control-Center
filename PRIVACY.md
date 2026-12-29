@@ -8,10 +8,13 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.15
-# Date              : 2026-12-22 02:18:52 +0100
+# Version           : V7.6.18
+# Date              : 2026-12-29 13:01:35 +0100
 # Short Description : Privacy and data handling
-# Change History    : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+# Change History    : V7.6.18 - Fix attachment Send polling and manual Send handling; compact Developer log actions and remove Target Folder from Developer Mode.
+#                     V7.6.17 - Support Dot composer and attachment Send readiness; restore resizable Developer logs and DEBUG controls.
+#                     V7.6.16 - Add Attach! injection and versioned Custom Instructions listing, comparison and AES-256 selection.
+#                     V7.6.16 - Consolidated documentation and security architecture; blue password button.
 #                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
 #                     V7.6.10 - Red/green authenticated protected-mode status.
 #                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
@@ -380,3 +383,17 @@ Advanced grouped logging is opt-in (OFF by default). Only the boolean preference
 - Disable post-Send delivery confirmation and its 45-second timeout. Preserve the previous acknowledgement code as comments. Display `SOLO: N rules submitted — Send clicked.` immediately after the click; no automatic retry or wait for generation. This reports an attempted submission, not verified delivery, content integrity, persistence or model activation.
 - Store the attempted selection for the originating conversation independently of injection completion. For a blank chat, bounded asynchronous conversation-ID bookkeeping (up to 15 seconds) does not block the UI or examine delivery signals. Cancel or skip storage if navigation is ambiguous, a newer submission supersedes it, or no conversation ID becomes available. Report storage limitations separately, without treating them as Send failures.
 - Preserve the unified Public Local/Remote and Private Button Injection, read-only source access, CI behavior, DEBUG OFF default, timestamps, permissions and UI. No new network calls. Live Brave/ChatGPT behavior requires user validation.
+
+## v7.6.16 — Attachments and CI
+
+Attach! explicitly uploads selected Markdown to ChatGPT. CI previews and decryption remain in memory; applying a CI sends its text to the signed-in ChatGPT account.
+
+
+## v7.6.17 — Dot and Developer Mode
+
+Developer logs remain in extension session storage per tab and are not transmitted by the logging panel. Export Log saves a local copy on request. Attachments and prompts are sent to ChatGPT only through the selected injection workflow.
+
+
+## v7.6.18 — Developer Mode and Send
+
+Developer log buttons remain local controls. Export Log saves a copy only when requested. Target Folder controls have been removed from the Developer pane.

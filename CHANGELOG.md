@@ -8,10 +8,13 @@
 # Project           : NoXoZ SOLO Control Center
 # Author            : Bruno DELNOZ / NoXoZ.be
 # Email             : bruno.delnoz@protonmail.com
-# Version           : V7.6.15
-# Date              : 2026-12-22 02:18:52 +0100
+# Version           : V7.6.18
+# Date              : 2026-12-29 13:01:35 +0100
 # Short Description : Release history — newest first
-# Change History    : V7.6.15 - Consolidated documentation and security architecture; blue password button.
+# Change History    : V7.6.18 - Fix attachment Send polling and manual Send handling; compact Developer log actions and remove Target Folder from Developer Mode.
+#                     V7.6.17 - Support Dot composer and attachment Send readiness; restore resizable Developer logs and DEBUG controls.
+#                     V7.6.16 - Add Attach! injection and versioned Custom Instructions listing, comparison and AES-256 selection.
+#                     V7.6.16 - Consolidated documentation and security architecture; blue password button.
 #                     V7.6.11 - Generalized authenticated SOLO ZIP support and password error indicator.
 #                     V7.6.10 - Red/green authenticated protected-mode status.
 #                     V7.6.9 - Protected AES-256 mode ZIPs and volatile per-tab password; preserve 7.6.8 permissions.
@@ -72,6 +75,11 @@
 -->
 
 # Changelog
+
+## 7.6.16 — 2026-12-29 12:34:09 +0100
+
+- Add Attach! for scoped Markdown attachment injection.
+- List, select, compare and apply versioned CI files with AES-256 support.
 
 ## 7.6.15 — 2026-12-22 02:19:37 +0100
 
@@ -734,3 +742,15 @@ Enable GitHub Remote modes, independent source selection, live mode comparison a
 
 *History begins with v1.0.0; there are no earlier functional releases of this project.*
 
+
+## v7.6.18 — 2026-12-29 13:01:35 +0100
+
+Fix attachment Send polling and manual Send handling; compact Developer log actions and remove Target Folder from Developer Mode.
+
+## v7.6.17 — 2026-12-29 12:51:25 +0100
+
+Support Dot composer and attachment Send readiness; restore resizable Developer logs and DEBUG controls.
+
+## v7.6.16 — 2026-12-29 12:32
+
+Add Attach! injection and versioned Custom Instructions listing, comparison and AES-256 selection. The existing text path remains available.

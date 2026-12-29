@@ -1,11 +1,11 @@
 <!--
 Document Name: SECURITY.md
 Project: NoXoZ SOLO Control Center
-Version: 7.6.15
-Date: 2026-12-22 02:19:37 +0100
+Version: 7.6.18
+Date: 2026-12-29 13:01:35 +0100
 -->
 
-# Security — NoXoZ SOLO Control Center 7.6.15
+# Security — NoXoZ SOLO Control Center 7.6.18
 
 ## Protected Markdown
 
@@ -26,3 +26,17 @@ Decrypted Markdown exists in memory for preview or injection. Explicit injection
 ## Boundaries
 
 The extension performs read-only repository access. GitHub authentication is not used to decrypt ZIPs. AES protection does not hide archive filenames or guarantee secrecy after decryption. No password recovery mechanism is provided.
+
+## Attachments and Custom Instructions
+
+Attach! uploads decrypted Markdown to the current ChatGPT conversation after explicit activation. The same volatile password unlocks protected CI files. Applying a selected CI updates the signed-in account after confirmation and fresh source verification. Neither passwords nor decrypted CI are stored by the extension. Uploading or applying content discloses it to ChatGPT.
+
+
+## v7.6.17 — Dot and Developer Mode
+
+Attachment sending waits for the selected files to be visible without upload progress or errors and for Send to be enabled. On timeout the draft is preserved. The ZIP password lifecycle remains unchanged. Developer logs must not include passwords or rule contents.
+
+
+## v7.6.18 — Developer Mode and Send
+
+Attachment polling stops after a manual or automatic Send click. Actual conversation changes still stop injection. The volatile password lifecycle is unchanged.

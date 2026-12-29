@@ -1,4 +1,4 @@
-/* NoXoZ SOLO Control Center 7.6.15 — bounded WinZip AES-256 reader.
+/* NoXoZ SOLO Control Center 7.6.16 — bounded WinZip AES-256 reader.
  * Cryptographic primitives are provided by Web Crypto. No external service,
  * disk extraction, password storage, or ZipCrypto fallback. */
 'use strict';
